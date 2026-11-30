@@ -73,6 +73,7 @@ void ResourceManager::loadModel(const std::string &filename, std::vector<Vertex>
         }
     }
 
+
     std::cout << "Modell betoltve: " << vertices.size() << " egyedi pont, " << indices.size() << " rajzolasi index." << std::endl;
 }
 

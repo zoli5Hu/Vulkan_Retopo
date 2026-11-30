@@ -12,8 +12,8 @@
 #include "VulkanUtils.h"
 
 // Képernyő alapértelmezett felbontása
-const uint32_t WIDTH = 800;
-const uint32_t HEIGHT = 600;
+const uint32_t WIDTH = 1200;
+const uint32_t HEIGHT = 800;
 
 /**
  * @brief Az alkalmazás fő életciklusa.
@@ -123,6 +123,7 @@ void RetopoApp::mainLoop() {
             openLowPolyDialog = true;
         }
 
+
         // vertexek ki írása
         ImGui::Text("vertexek száma modell 1: %s", std::to_string(loadedModels[0].vertices.size()).c_str());
         ImGui::Text("vertexek száma modell 2: %s", std::to_string(loadedModels[1].vertices.size()).c_str());
@@ -138,6 +139,16 @@ void RetopoApp::mainLoop() {
             ImGui::Checkbox("Megjelenites modell 2##lp", &loadedModels[1].isVisible);
             ImGui::SameLine();
             ImGui::Checkbox("Wireframe##lp", &loadedModels[1].isWireframe);
+            ImGui::SameLine();
+            if (ImGui::Button("Reset modell 2##reset")) {
+                if (!OriginalVertices.empty()) {
+                    loadedModels[1].vertices = OriginalVertices;
+                    vkDeviceWaitIdle(vulkanContext->device);
+                    vkDestroyBuffer(vulkanContext->device, loadedModels[1].vertexBuffer, nullptr);
+                    vkFreeMemory(vulkanContext->device, loadedModels[1].vertexBufferMemory, nullptr);
+                    resourceManager->createVertexBuffer(loadedModels[1].vertexBuffer, loadedModels[1].vertexBufferMemory, loadedModels[1].vertices);
+                }
+            }
         }
         //colorized button
         if (loadedModels[0].isLoaded && loadedModels[1].isLoaded) {
@@ -147,6 +158,7 @@ void RetopoApp::mainLoop() {
                 vkFreeMemory(vulkanContext->device, loadedModels[1].vertexBufferMemory, nullptr);
                 resourceManager->createVertexBuffer(loadedModels[1].vertexBuffer, loadedModels[1].vertexBufferMemory, loadedModels[1].vertices);
             };
+
 
             ImGui::Separator();
             ImGui::SliderFloat("Sigma hatar", &sigmaMultiplier, 1.0f, 6.0f, "%.1f sigma");
@@ -221,6 +233,7 @@ void RetopoApp::mainLoop() {
             nfdfilteritem_t filterItem[1] = { { "OBJ Modellek", "obj" } };
             if (NFD::OpenDialog(outPath, filterItem, 1) == NFD_OKAY) {
                 loadModelIntoSlot(1, outPath.get(), lowPolyName);
+                OriginalVertices = loadedModels[1].vertices; // Eredeti Low Poly modell mentése a resethez
             }
             openLowPolyDialog = false;
             ImGui::GetIO().MouseDown[0] = false;
@@ -522,17 +535,6 @@ void RetopoApp::onScroll(double yoffset) {
 }
 
 /**
- * @brief Segédfüggvény egy egyszerű modell betöltésére (főleg inicializáláskor hasznos).
- */
-void RetopoApp::loadNewModel(const std::string& filepath) {
-    ModelData newModel{};
-    resourceManager->loadModel(filepath, newModel.vertices, newModel.indices);
-    resourceManager->createVertexBuffer(newModel.vertexBuffer, newModel.vertexBufferMemory, newModel.vertices);
-    resourceManager->createIndexBuffer(newModel.indexBuffer, newModel.indexBufferMemory, newModel.indices);
-    loadedModels.push_back(newModel);
-}
-
-/**
  * @brief Integrálja a "Dear ImGui" azonnali módú (Immediate Mode) grafikus felületet a Vulkanba.
  * Létrehoz egy dedikált Descriptor Pool-t, és összeköti az ImGui belső állapotgépét a GLFW ablakkezelővel.
  */
@@ -628,6 +630,9 @@ void RetopoApp::loadModelIntoSlot(int slot, const std::string& filepath, std::st
         resourceManager->createIndexBuffer(loadedModels[slot].indexBuffer, loadedModels[slot].indexBufferMemory, loadedModels[slot].indices);
 
         loadedModels[slot].isLoaded = true;
+        if (slot == 1) {
+            OriginalVertices = loadedModels[slot].vertices;
+        }
 
         // Fájlnév formázása (Levágjuk a mappákat az olvashatóság kedvéért)
         size_t pos = filepath.find_last_of("/\\");

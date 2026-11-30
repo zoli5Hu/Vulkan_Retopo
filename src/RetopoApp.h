@@ -44,6 +44,8 @@ private:
     /** @brief (Opcionális/Korábbi) A nyers betöltött pontok globális listája. */
     std::vector<Vertex> vertices;
 
+    std::vector<Vertex> OriginalVertices;
+
     /** @brief A memóriába betöltött, rajzolásra kész 3D modellek (High Poly, Low Poly) listája. */
     std::vector<ModelData> loadedModels;
 
@@ -132,9 +134,6 @@ private:
     void createDescriptorPool();
     void createDescriptorSets();
     void updateUniformBuffer(uint32_t currentFrame);
-
-    /** @brief (Segédfüggvény) Egyszerű modell betöltés az inicializálás fázisában. */
-    void loadNewModel(const std::string& filepath);
 
     // --- ImGui (Felhasználói felület) specifikus változók ---
     VkDescriptorPool imguiPool; ///< Az ImGui saját memóriamedencéje a textúrákhoz és betűtípusokhoz.
