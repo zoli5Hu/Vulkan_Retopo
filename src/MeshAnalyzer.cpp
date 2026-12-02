@@ -16,7 +16,7 @@ float MeshAnalyzer::sigma(float avg, const std::vector<float> &numbers) {
 }
 
 std::unordered_map<Vertex, std::unordered_map<Vertex, float > > MeshAnalyzer::simpledistance(
-    const std::vector<Vertex> &highPolyVertices, std::vector<Vertex> &lowPolyVertices, float sigmaMultiplier, bool colorizeOn) {
+    const std::vector<Vertex> &highPolyVertices, std::vector<Vertex> &lowPolyVertices, float sigmaMultiplier, bool colorizeOn , AnalysisStats* stats) {
     std::unordered_map<Vertex, std::unordered_map<Vertex, float > > result;
     float avg = 0.0f;
     if (highPolyVertices.empty() || lowPolyVertices.empty()) {
@@ -60,11 +60,15 @@ std::unordered_map<Vertex, std::unordered_map<Vertex, float > > MeshAnalyzer::si
         avg /= static_cast<float>(allRegionDistances.size());
     }
 
+
+
     // 2. A régiók súlypont-távolságaiból számoljuk a szórást (sigma) és a határt
     float stdDev = sigma(avg, allRegionDistances);
     float sigmabordertop = avg + (sigmaMultiplier * stdDev);
 
     // 3. Színezés
+    int errorcount = 0;
+    float maxerror = 0;
     for (auto & color : lowPolyVertices) { // 1 low alap vertex
         float maxDist = 0.0f;
         auto it = regionDistances.find(color);
@@ -85,6 +89,9 @@ std::unordered_map<Vertex, std::unordered_map<Vertex, float > > MeshAnalyzer::si
         }
 
         if (sigmabordertop > 0.0f) {
+            if (maxDist > maxerror) {
+                maxerror = maxDist;
+            }
             if (maxDist <= sigmabordertop) {
                 // Ha a szórás tartományán belül van, 0 és sigmabordertop között normalizáljuk (0.0 = zöld, 1.0 = piros)
                 float normalizedValue = glm::clamp(maxDist / sigmabordertop, 0.0f, 1.0f);
@@ -92,7 +99,9 @@ std::unordered_map<Vertex, std::unordered_map<Vertex, float > > MeshAnalyzer::si
                     color.color = glm::vec3(normalizedValue, 1.0f - normalizedValue, 0.0f); // Zöld -> Piros skála
                 }
             } else {
+
                 // Ha a szigmás határon kívül van, lilára színezzük (kiugró érték / outlier)
+                errorcount++;
                 if (colorizeOn) {
                     color.color = glm::vec3(1.0f, 0.0f, 1.0f); // Lila szín
                 }
@@ -104,6 +113,12 @@ std::unordered_map<Vertex, std::unordered_map<Vertex, float > > MeshAnalyzer::si
 
             color.color = glm::vec3(0.0f, 1.0f, 0.0f);
         }
+    }
+    if (stats != nullptr) {
+        stats->avg = avg;
+        stats->szoras = stdDev;
+        stats->outlierCount = errorcount;
+        stats->maxError = maxerror;
     }
     return result;
 }

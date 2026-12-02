@@ -9,6 +9,7 @@
 #include "Renderer.h"
 #include "Pipeline.h"
 #include "Vertex.h"
+#include "MeshAnalyzer.h"
 
 /**
  * @struct UniformBufferObject
@@ -61,59 +62,71 @@ private:
     std::unique_ptr<Renderer> renderer;
 
     /** @brief A GLFW által biztosított platformfüggetlen operációs rendszeri ablak. */
-    GLFWwindow* window;
+    GLFWwindow *window;
 
     // --- Kamera és Egér Rendszer (Blender stílusú irányítás) ---
     glm::vec3 cameraTarget = glm::vec3(0.0f, 0.0f, 0.0f); ///< Mit nézünk (Fókuszpont, 3D origó)
-    float cameraRadius = 4.0f;                            ///< Milyen messze vagyunk a fókuszponttól (Zoom)
-    float cameraYaw = 45.0f;                              ///< Vízszintes forgás szöge (Egyenlítő mentén)
-    float cameraPitch = 30.0f;                            ///< Függőleges forgás szöge (Észak-Déli irány)
+    float cameraRadius = 4.0f; ///< Milyen messze vagyunk a fókuszponttól (Zoom)
+    float cameraYaw = 45.0f; ///< Vízszintes forgás szöge (Egyenlítő mentén)
+    float cameraPitch = 30.0f; ///< Függőleges forgás szöge (Észak-Déli irány)
 
-    bool isOrbiting = false;                              ///< Aktív-e a kamera forgatása (Lenyomott gomb)
-    double lastMouseX = 0.0;                              ///< Az egér előző X koordinátája a képernyőn
-    double lastMouseY = 0.0;                              ///< Az egér előző Y koordinátája a képernyőn
-    bool isPanning = false;                               ///< Aktív-e a nézet eltolása (Shift + Kattintás)
+    bool isOrbiting = false; ///< Aktív-e a kamera forgatása (Lenyomott gomb)
+    double lastMouseX = 0.0; ///< Az egér előző X koordinátája a képernyőn
+    double lastMouseY = 0.0; ///< Az egér előző Y koordinátája a képernyőn
+    bool isPanning = false; ///< Aktív-e a nézet eltolása (Shift + Kattintás)
 
     // --- GLFW C-stílusú "lehallgató" (callback) függvényei ---
-    static void mouseButtonCallback(GLFWwindow* window, int button, int action, int mods);
-    static void cursorPosCallback(GLFWwindow* window, double xpos, double ypos);
-    static void scrollCallback(GLFWwindow* window, double xoffset, double yoffset);
+    static void mouseButtonCallback(GLFWwindow *window, int button, int action, int mods);
+
+    static void cursorPosCallback(GLFWwindow *window, double xpos, double ypos);
+
+    static void scrollCallback(GLFWwindow *window, double xoffset, double yoffset);
 
     // --- Belső C++ eseménykezelők, amelyek ténylegesen módosítják a kamera változókat ---
     void onMouseButton(int button, int action, int mods);
+
     void onCursorPos(double xpos, double ypos);
+
     void onScroll(double yoffset);
 
     // --- Vulkan Erőforrások (Grafikus elemek) ---
-    VkImage depthImage;               ///< Mélységi textúra a Z-Bufferhez (Takarások számítása)
-    VkDeviceMemory depthImageMemory;  ///< A Z-Bufferhez lefoglalt fizikai VRAM memória
-    VkImageView depthImageView;       ///< A lencse, amin keresztül a GPU olvassa/írja a mélységet
+    VkImage depthImage; ///< Mélységi textúra a Z-Bufferhez (Takarások számítása)
+    VkDeviceMemory depthImageMemory; ///< A Z-Bufferhez lefoglalt fizikai VRAM memória
+    VkImageView depthImageView; ///< A lencse, amin keresztül a GPU olvassa/írja a mélységet
 
     /** @brief A Vulkan grafikus futószalagja (Shaderek, bemeneti adatok, raszterizáló). */
     std::unique_ptr<Pipeline> graphicsPipeline;
 
     // --- (Korábbi verziós) Bufferek ---
     VkDeviceMemory vertexBufferMemory; ///< Ténylegesen lefoglalt fizikai VRAM a Vertexeknek
-    VkBuffer indexBuffer;              ///< Logikai tartály a csúcspontok összekötési sorrendjének (Topológia)
+    VkBuffer indexBuffer; ///< Logikai tartály a csúcspontok összekötési sorrendjének (Topológia)
 
     // --- Uniform Buffer (Kamera adatok) hivatkozásai ---
-    VkDescriptorSetLayout descriptorSetLayout;     ///< A Shader adatbekötési szabványa
-    VkDescriptorPool descriptorPool;               ///< Előre lefoglalt memóriaterület a Descriptor Set-eknek
-    std::vector<VkDescriptorSet> descriptorSets;   ///< Konkrét mutatók a buffer memóriára
+    VkDescriptorSetLayout descriptorSetLayout; ///< A Shader adatbekötési szabványa
+    VkDescriptorPool descriptorPool; ///< Előre lefoglalt memóriaterület a Descriptor Set-eknek
+    std::vector<VkDescriptorSet> descriptorSets; ///< Konkrét mutatók a buffer memóriára
 
-    std::vector<VkBuffer> uniformBuffers;          ///< Logikai pufferek az MVP mátrixoknak (Képkockánként 1)
+    std::vector<VkBuffer> uniformBuffers; ///< Logikai pufferek az MVP mátrixoknak (Képkockánként 1)
     std::vector<VkDeviceMemory> uniformBuffersMemory; ///< Fizikai memória az MVP mátrixoknak
-    std::vector<void*> uniformBuffersMapped;       ///< CPU által közvetlenül írható memóriatérkép
+    std::vector<void *> uniformBuffersMapped; ///< CPU által közvetlenül írható memóriatérkép
 
     // --- UI és Modellcsere változói ---
     char highPolyInput[256] = "modells/kocka.obj"; ///< (Opcionális) ImGui szövegmező puffer
     char lowPolyInput[256] = "modells/monkey.obj"; ///< (Opcionális) ImGui szövegmező puffer
 
-    std::string highPolyName = "Nincs betoltve";   ///< A UI-on megjelenített aktív High Poly fájlnév
-    std::string lowPolyName = "Nincs betoltve";    ///< A UI-on megjelenített aktív Low Poly fájlnév
+    std::string highPolyName = "Nincs betoltve"; ///< A UI-on megjelenített aktív High Poly fájlnév
+    std::string lowPolyName = "Nincs betoltve"; ///< A UI-on megjelenített aktív Low Poly fájlnév
 
-    float sigmaMultiplier = 3.0f;                  ///< A hőtérkép szórás-szorzója (ImGui csúszkához)
-    float simpleDistanceTimeMs = 0.0f;             ///< A legutóbbi számítás futási ideje milliszekundumban
+    float sigmaMultiplier = 3.0f; ///< A hőtérkép szórás-szorzója (ImGui csúszkához)
+    float simpleDistanceTimeMs = 0.0f; ///< A legutóbbi számítás futási ideje milliszekundumban
+
+    MeshAnalyzer::AnalysisStats baselineStats{}; ///< Kiinduló (optimalizálás előtti) elemzési statisztika
+    MeshAnalyzer::AnalysisStats currentStats{};  ///< Legutóbbi (optimalizálás utáni) elemzési statisztika
+    bool hasBaselineStats = false;               ///< Van-e már rögzített kiinduló statisztika
+    bool hasCurrentStats = false;                ///< Van-e már megjeleníthető statisztika
+    std::unordered_map<Vertex, std::unordered_map<Vertex, float>> voronoiResult; ///< Gyorsítótárazott Voronoi-távolságok
+
+
 
     /**
      * @brief Intelligens modell betöltő, amely aszinkron és memóriaszivárgás-mentes cserét biztosít.
@@ -121,21 +134,28 @@ private:
      * @param filepath Az újonnan betöltendő OBJ fájl.
      * @param nameTracker A UI-on frissítendő név változója.
      */
-    void loadModelIntoSlot(int slot, const std::string& filepath, std::string& nameTracker);
+    void loadModelIntoSlot(int slot, const std::string &filepath, std::string &nameTracker);
 
     // --- Rendszer és Ciklus Függvények ---
     void initWindow();
+
     void initVulkan();
+
     void mainLoop();
+
     void cleanup();
 
     void createDescriptorSetLayout();
+
     void createUniformBuffers();
+
     void createDescriptorPool();
+
     void createDescriptorSets();
+
     void updateUniformBuffer(uint32_t currentFrame);
 
     // --- ImGui (Felhasználói felület) specifikus változók ---
     VkDescriptorPool imguiPool; ///< Az ImGui saját memóriamedencéje a textúrákhoz és betűtípusokhoz.
-    void initImGui();           ///< Felépíti a Dear ImGui Vulkan backendjét.
+    void initImGui(); ///< Felépíti a Dear ImGui Vulkan backendjét.
 };

@@ -2,6 +2,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <chrono>
+#include <cmath>
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_vulkan.h>
@@ -143,6 +144,9 @@ void RetopoApp::mainLoop() {
             if (ImGui::Button("Reset modell 2##reset")) {
                 if (!OriginalVertices.empty()) {
                     loadedModels[1].vertices = OriginalVertices;
+                    hasBaselineStats = false;
+                    hasCurrentStats = false;
+                    voronoiResult.clear();
                     vkDeviceWaitIdle(vulkanContext->device);
                     vkDestroyBuffer(vulkanContext->device, loadedModels[1].vertexBuffer, nullptr);
                     vkFreeMemory(vulkanContext->device, loadedModels[1].vertexBufferMemory, nullptr);
@@ -159,53 +163,100 @@ void RetopoApp::mainLoop() {
                 resourceManager->createVertexBuffer(loadedModels[1].vertexBuffer, loadedModels[1].vertexBufferMemory, loadedModels[1].vertices);
             };
 
+            auto ensureBaseline = [&]() {
+                if (!hasBaselineStats) {
+                    voronoiResult = MeshAnalyzer::simpledistance(loadedModels[0].vertices, loadedModels[1].vertices, sigmaMultiplier, false, &baselineStats);
+                    hasBaselineStats = true;
+                }
+            };
+
+            auto drawFloatDiff = [&](const char* label, float currentVal, float baseVal) {
+                ImGui::Text("%s: %.4f", label, currentVal);
+                if (hasBaselineStats && baseVal > 0.0f) {
+                    float diffPct = ((currentVal - baseVal) / baseVal) * 100.0f;
+                    if (std::abs(diffPct) >= 0.05f) {
+                        ImGui::SameLine();
+                        ImVec4 col = (diffPct < 0.0f)
+                            ? ImVec4(0.2f, 1.0f, 0.2f, 1.0f)   // Zöld = csökkent a hiba (javulás)
+                            : ImVec4(1.0f, 0.3f, 0.3f, 1.0f);  // Piros = nőtt a hiba (romlás)
+                        ImGui::TextColored(col, "(%+.1f%%)", diffPct);
+                    }
+                }
+            };
 
             ImGui::Separator();
             ImGui::SliderFloat("Sigma hatar", &sigmaMultiplier, 1.0f, 6.0f, "%.1f sigma");
-            static auto result = std::unordered_map<Vertex, std::unordered_map<Vertex, float>>();
             if (ImGui::Button("Kiszinezi ak ülömbséget")) {
                 auto startTime = std::chrono::high_resolution_clock::now();
-                result = MeshAnalyzer::simpledistance(loadedModels[0].vertices, loadedModels[1].vertices, sigmaMultiplier);
+                voronoiResult = MeshAnalyzer::simpledistance(loadedModels[0].vertices, loadedModels[1].vertices, sigmaMultiplier, true, &currentStats);
                 auto endTime = std::chrono::high_resolution_clock::now();
                 simpleDistanceTimeMs = std::chrono::duration<float, std::chrono::milliseconds::period>(endTime - startTime).count();
 
-                if (result.empty()) {
+                if (voronoiResult.empty()) {
                     std::cout << "Hiba: Nem sikerult kiszinezni a Low Poly modellt, mert nincs High Poly modell betoltve!" << std::endl;
                 } else {
+                    hasCurrentStats = true;
+                    if (!hasBaselineStats) {
+                        baselineStats = currentStats;
+                        hasBaselineStats = true;
+                    }
                     std::cout << "Sikeres szinezés! (" << simpleDistanceTimeMs << " ms)" << std::endl;
                     updateLowPolyBuffer();
                 }
             }
             ImGui::Text("Futasi ido (Simple): %.2f ms", simpleDistanceTimeMs);
+            if (hasCurrentStats) {
+                drawFloatDiff("Atlagos tavolsag", currentStats.avg, baselineStats.avg);
+                drawFloatDiff("Szoras", currentStats.szoras, baselineStats.szoras);
+                drawFloatDiff("Maximalis hiba", currentStats.maxError, baselineStats.maxError);
+
+                ImGui::Text("Outlier-ek szama: %d", currentStats.outlierCount);
+                if (hasBaselineStats) {
+                    int diffCount = currentStats.outlierCount - baselineStats.outlierCount;
+                    if (diffCount != 0) {
+                        ImGui::SameLine();
+                        ImVec4 col = (diffCount < 0)
+                            ? ImVec4(0.2f, 1.0f, 0.2f, 1.0f)
+                            : ImVec4(1.0f, 0.3f, 0.3f, 1.0f);
+                        ImGui::TextColored(col, "(%+d db)", diffCount);
+                    }
+                }
+            }
 
             ImGui::Separator();
             if (ImGui::Button("Shrinkwrap")) {
-                if (result.empty()) {
-                    result = MeshAnalyzer::simpledistance(loadedModels[0].vertices, loadedModels[1].vertices, sigmaMultiplier, false);
+                ensureBaseline();
+                if (voronoiResult.empty()) {
+                    voronoiResult = MeshAnalyzer::simpledistance(loadedModels[0].vertices, loadedModels[1].vertices, sigmaMultiplier, false);
                 }
-                MeshAnalyzer::shrinkwrap(result, loadedModels[1].vertices);
-                result.clear();
+                MeshAnalyzer::shrinkwrap(voronoiResult, loadedModels[1].vertices);
+                voronoiResult = MeshAnalyzer::simpledistance(loadedModels[0].vertices, loadedModels[1].vertices, sigmaMultiplier, false, &currentStats);
+                hasCurrentStats = true;
                 updateLowPolyBuffer();
             }
 
             ImGui::Separator();
-            static float relaxFactor = 0.5f;
+            static float relaxFactor = 0.2f;
             static int iterations = 3;
-            ImGui::SliderFloat("Relax erosseg", &relaxFactor, 0.1f, 1.0f, "%.2f");
+            ImGui::SliderFloat("Relax erosseg", &relaxFactor, 0.05f, 1.0f, "%.2f");
             if (ImGui::Button("Relax (Simitas)")) {
+                ensureBaseline();
                 MeshAnalyzer::relax(loadedModels[1].vertices, loadedModels[1].indices, relaxFactor);
-                result.clear();
+                voronoiResult = MeshAnalyzer::simpledistance(loadedModels[0].vertices, loadedModels[1].vertices, sigmaMultiplier, false, &currentStats);
+                hasCurrentStats = true;
                 updateLowPolyBuffer();
             }
 
             ImGui::SliderInt("Iteraciok", &iterations, 1, 10);
             if (ImGui::Button("Optimalizalas (Relax + Shrinkwrap)")) {
+                ensureBaseline();
                 for (int i = 0; i < iterations; ++i) {
                     MeshAnalyzer::relax(loadedModels[1].vertices, loadedModels[1].indices, relaxFactor);
                     auto dist = MeshAnalyzer::simpledistance(loadedModels[0].vertices, loadedModels[1].vertices, sigmaMultiplier, false);
                     MeshAnalyzer::shrinkwrap(dist, loadedModels[1].vertices);
                 }
-                result.clear();
+                voronoiResult = MeshAnalyzer::simpledistance(loadedModels[0].vertices, loadedModels[1].vertices, sigmaMultiplier, false, &currentStats);
+                hasCurrentStats = true;
                 updateLowPolyBuffer();
             }
         };
@@ -633,6 +684,9 @@ void RetopoApp::loadModelIntoSlot(int slot, const std::string& filepath, std::st
         if (slot == 1) {
             OriginalVertices = loadedModels[slot].vertices;
         }
+        hasBaselineStats = false;
+        hasCurrentStats = false;
+        voronoiResult.clear();
 
         // Fájlnév formázása (Levágjuk a mappákat az olvashatóság kedvéért)
         size_t pos = filepath.find_last_of("/\\");
