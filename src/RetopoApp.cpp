@@ -239,10 +239,12 @@ void RetopoApp::mainLoop() {
             ImGui::Separator();
             static float relaxFactor = 0.2f;
             static int iterations = 3;
+            static bool usePolygonRelax = true;
             ImGui::SliderFloat("Relax erosseg", &relaxFactor, 0.05f, 1.0f, "%.2f");
+            ImGui::Checkbox("Poligon topologia Relax (Quad/N-gon)", &usePolygonRelax);
             if (ImGui::Button("Relax (Simitas)")) {
                 ensureBaseline();
-                MeshAnalyzer::relax(loadedModels[1].vertices, loadedModels[1].indices, relaxFactor);
+                MeshAnalyzer::relax(loadedModels[1].vertices, loadedModels[1].indices, loadedModels[1].idicateschange, relaxFactor, usePolygonRelax);
                 voronoiResult = MeshAnalyzer::simpledistance(loadedModels[0].vertices, loadedModels[1].vertices, sigmaMultiplier, false, &currentStats);
                 hasCurrentStats = true;
                 updateLowPolyBuffer();
@@ -252,7 +254,7 @@ void RetopoApp::mainLoop() {
             if (ImGui::Button("Optimalizalas (Relax + Shrinkwrap)")) {
                 ensureBaseline();
                 for (int i = 0; i < iterations; ++i) {
-                    MeshAnalyzer::relax(loadedModels[1].vertices, loadedModels[1].indices, relaxFactor);
+                    MeshAnalyzer::relax(loadedModels[1].vertices, loadedModels[1].indices, loadedModels[1].idicateschange, relaxFactor, usePolygonRelax);
                     auto dist = MeshAnalyzer::simpledistance(loadedModels[0].vertices, loadedModels[1].vertices, sigmaMultiplier, false);
                     MeshAnalyzer::shrinkwrap(dist, loadedModels[1].vertices);
                 }

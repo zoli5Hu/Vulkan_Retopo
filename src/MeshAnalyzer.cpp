@@ -145,24 +145,50 @@ bool MeshAnalyzer::shrinkwrap(std::unordered_map<Vertex, std::unordered_map<Vert
     return true;
 };
 
-bool MeshAnalyzer::relax(std::vector<Vertex> &lowPolyVertices, const std::vector<uint32_t> &lowPolyIndices, float factor) {
+bool MeshAnalyzer::relax(std::vector<Vertex> &lowPolyVertices, const std::vector<uint32_t> &lowPolyIndices, const std::vector<int> &polygonIndices, float factor, bool usePolygonTopology) {
 
     if (lowPolyVertices.empty() || lowPolyIndices.empty()) {
         return false;
     }
-
+    //egy idiateshez több indicates
     std::unordered_map<uint32_t, std::vector<uint32_t>> neighbors;
-    for (size_t i = 0; i + 2 < lowPolyIndices.size(); i += 3) {
-        uint32_t idx0 = lowPolyIndices[i];
-        uint32_t idx1 = lowPolyIndices[i + 1];
-        uint32_t idx2 = lowPolyIndices[i + 2];
 
-        neighbors[idx0].push_back(idx1);
-        neighbors[idx0].push_back(idx2);
-        neighbors[idx1].push_back(idx0);
-        neighbors[idx1].push_back(idx2);
-        neighbors[idx2].push_back(idx0);
-        neighbors[idx2].push_back(idx1);
+    if (usePolygonTopology && !polygonIndices.empty()) {
+        std::vector<uint32_t> idxs;
+        for (auto pi : polygonIndices) {
+            if (pi != -1) {
+                idxs.push_back(pi);
+            } else {
+                for (int i = 0; i < idxs.size(); i++) {
+                    if (i + 1 == idxs.size()) {
+                        neighbors[idxs[i]].push_back(idxs[0]);
+                        neighbors[idxs[i]].push_back(idxs[i - 1]);
+                        continue;
+                    }
+                    if (i - 1 < 0) {
+                        neighbors[idxs[i]].push_back(idxs[i + 1]);
+                        neighbors[idxs[i]].push_back(idxs[idxs.size() - 1]);
+                        continue;
+                    }
+                    neighbors[idxs[i]].push_back(idxs[i + 1]);
+                    neighbors[idxs[i]].push_back(idxs[i - 1]);
+                }
+                idxs.clear();
+            }
+        }
+    } else {
+        for (size_t i = 0; i + 2 < lowPolyIndices.size(); i += 3) {
+            uint32_t idx0 = lowPolyIndices[i];
+            uint32_t idx1 = lowPolyIndices[i + 1];
+            uint32_t idx2 = lowPolyIndices[i + 2];
+
+            neighbors[idx0].push_back(idx1);
+            neighbors[idx0].push_back(idx2);
+            neighbors[idx1].push_back(idx0);
+            neighbors[idx1].push_back(idx2);
+            neighbors[idx2].push_back(idx0);
+            neighbors[idx2].push_back(idx1);
+        }
     }
 
     std::vector<Vertex> originalVertices = lowPolyVertices;
