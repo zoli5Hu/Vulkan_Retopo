@@ -1,4 +1,6 @@
 #include "ResourceManager.h"
+
+#include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <unordered_map>
@@ -23,8 +25,9 @@ ResourceManager::~ResourceManager() {}
  * * @param filename A beolvasandó .obj fájl elérési útja.
  * @param vertices A kimeneti tömb, amibe az egyedi, ritkított 3D pontok kerülnek.
  * @param indices A kimeneti tömb, amibe a rajzolási topológia (háromszögek indexei) kerül.
+ * @param idicateschange A kimeneti tömb, amibe a változásokat leíró indexek kerülnek.
  */
-void ResourceManager::loadModel(const std::string &filename, std::vector<Vertex> &vertices, std::vector<uint32_t> &indices) {
+void ResourceManager::loadModel(const std::string &filename, std::vector<Vertex> &vertices, std::vector<uint32_t> &indices, std::vector<int> &idicateschange) {
 
     // Nyers OBJ adatok tárolói
     tinyobj::attrib_t attrib;               // A térbeli pontok (x,y,z) globális listája
@@ -32,7 +35,7 @@ void ResourceManager::loadModel(const std::string &filename, std::vector<Vertex>
     std::vector<tinyobj::material_t> materials; // Anyagjellemzők (pl. színek, textúrák)
     std::string warn, err;
 
-    if (!tinyobj::LoadObj(&attrib, &shapes, &materials, &warn, &err, filename.c_str())) {
+    if (!tinyobj::LoadObj(&attrib, &shapes, &materials, &warn, &err, filename.c_str(), nullptr , false)) {
         throw std::runtime_error("TinyObj hiba: " + warn + err);
     }
 
@@ -41,8 +44,12 @@ void ResourceManager::loadModel(const std::string &filename, std::vector<Vertex>
 
     // Végigmegyünk az összes beolvasott alakzaton és az azokat felépítő indexeken
     for (const auto& shape : shapes) {
+        int db =0;
+        int i = 0;
+        std::vector<uint32_t> currentFace;
         for (const auto& index : shape.mesh.indices) {
             Vertex vertex{};
+
 
             // 1. Pozíció (x, y, z) kiolvasása a nyers adatokból
             // A 3-as szorzó az 1D tömb iterációja miatt szükséges (gyorsabb, mint a maradékos osztás)
@@ -68,13 +75,64 @@ void ResourceManager::loadModel(const std::string &filename, std::vector<Vertex>
                 vertices.push_back(vertex);
             }
 
-            // 4. A csúcspont sorszámának mentése az Index Buffer számára
-            indices.push_back(uniqueVertices[vertex]);
+            uint32_t idx = uniqueVertices[vertex];
+            currentFace.push_back(idx);
+            idicateschange.push_back(idx);
+            db++;
+
+            if (db== shape.mesh.num_face_vertices[i]) {
+                //vágás legyezőbe
+                for (size_t k = 1; k + 1 < currentFace.size(); k++) {
+                    indices.push_back(currentFace[0]);
+                    indices.push_back(currentFace[k]);
+                    indices.push_back(currentFace[k + 1]);
+                }
+
+                currentFace.clear();
+                idicateschange.push_back(-1);
+                db = 0;
+                i++;
+
+            }
+
+
         }
     }
 
 
     std::cout << "Modell betoltve: " << vertices.size() << " egyedi pont, " << indices.size() << " rajzolasi index." << std::endl;
+}
+
+bool ResourceManager::exportModell(const std::string &filename, std::vector<Vertex> &vertices, std::vector<uint32_t> &indices, const std::vector<int> &idicateschange) {
+    std::ofstream outFile(filename);
+    if (!outFile.is_open()) {
+        return false;
+    }
+
+    outFile << "# Exportalt modell - 3D Retopo Tool\n";
+    outFile << "o RetopoModell\n";
+    for (const auto &vertex : vertices) {
+        outFile << "v " << vertex.pos.x << " " << vertex.pos.y << " " << vertex.pos.z << "\n";
+    }
+
+
+    bool ujLap = true;
+    for (auto it : idicateschange) {
+        if (it == -1) {
+            outFile << "\n";
+            ujLap = true;
+        } else {
+            if (ujLap) {
+                outFile << "f";
+                ujLap = false;
+            }
+            outFile << " " << it + 1;
+        }
+    }
+
+
+    outFile.close();
+    return true;
 }
 
 /**

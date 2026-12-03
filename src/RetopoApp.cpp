@@ -95,6 +95,7 @@ void RetopoApp::mainLoop() {
     // Állapotjelzők a fájlkezelő aszinkron megnyitásához
     bool openHighPolyDialog = false;
     bool openLowPolyDialog = false;
+    bool openExportDialog = false;
 
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
@@ -261,6 +262,13 @@ void RetopoApp::mainLoop() {
             }
         };
 
+        if (loadedModels[1].isLoaded) {
+            ImGui::Separator();
+            if (ImGui::Button("Export Low Poly (.obj)##export")) {
+                openExportDialog = true;
+            }
+        }
+
 
         ImGui::End();
 
@@ -287,6 +295,16 @@ void RetopoApp::mainLoop() {
                 OriginalVertices = loadedModels[1].vertices; // Eredeti Low Poly modell mentése a resethez
             }
             openLowPolyDialog = false;
+            ImGui::GetIO().MouseDown[0] = false;
+        }
+
+        if (openExportDialog) {
+            NFD::UniquePath outPath;
+            nfdfilteritem_t filterItem[1] = {{"OBJ Modellek", "obj"}};
+            if (NFD::SaveDialog(outPath, filterItem, 1, nullptr, "retopo_export.obj") == NFD_OKAY) {
+                ResourceManager::exportModell(outPath.get(), loadedModels[1].vertices, loadedModels[1].indices, loadedModels[1].idicateschange);
+            }
+            openExportDialog = false;
             ImGui::GetIO().MouseDown[0] = false;
         }
 
@@ -671,12 +689,13 @@ void RetopoApp::loadModelIntoSlot(int slot, const std::string& filepath, std::st
 
         loadedModels[slot].vertices.clear();
         loadedModels[slot].indices.clear();
+        loadedModels[slot].idicateschange.clear();
         loadedModels[slot].isLoaded = false;
     }
 
     // 3. Az új modell beolvasása a megtisztított helyre
     try {
-        resourceManager->loadModel(filepath, loadedModels[slot].vertices, loadedModels[slot].indices);
+        resourceManager->loadModel(filepath, loadedModels[slot].vertices, loadedModels[slot].indices, loadedModels[slot].idicateschange);
         resourceManager->createVertexBuffer(loadedModels[slot].vertexBuffer, loadedModels[slot].vertexBufferMemory, loadedModels[slot].vertices);
         resourceManager->createIndexBuffer(loadedModels[slot].indexBuffer, loadedModels[slot].indexBufferMemory, loadedModels[slot].indices);
 

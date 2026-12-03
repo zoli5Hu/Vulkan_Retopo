@@ -21,6 +21,8 @@ struct ModelData {
     bool isLoaded = false;                         /**< Igaz, ha a modell hibamentesen betöltődött a videókártyára. */
     bool isVisible = true;                         /**< Igaz, ha a modell látható a jelenetben. */
     bool isWireframe = false;
+    std::vector<int> idicateschange;
+
 };
 
 
@@ -41,13 +43,17 @@ public:
 
     ~ResourceManager();
 
+
     /**
      * @brief Nyers 3D modell adatokat (.obj) tölt be a fájlrendszerből a RAM-ba, duplikáció-szűréssel.
      * @param filename Az OBJ fájl relatív vagy abszolút elérési útja.
      * @param vertices Kimeneti paraméter, amibe a ritkított, egyedi csúcspontok kerülnek.
      * @param indices Kimeneti paraméter, amibe a topológiát leíró indexsorrend kerül.
+     * @param idicateschange Kimeneti paraméter, amibe a változásokat leíró indexek kerülnek.
      */
-    void loadModel(const std::string &filename, std::vector<Vertex> &vertices, std::vector<uint32_t> &indices);
+    void loadModel(const std::string &filename, std::vector<Vertex> &vertices, std::vector<uint32_t> &indices,  std::vector<int> &idicateschange);
+
+    static bool exportModell(const std::string &filename, std::vector<Vertex> &vertices, std::vector<uint32_t> &indices, const std::vector<int> &idicateschange);
 
     /**
      * @brief Létrehoz egy Vertex Buffert a GPU-n, és átmásolja bele a térbeli pontokat a RAM-ból.
