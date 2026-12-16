@@ -104,6 +104,8 @@ add_executable(Pro
         src/VulkanUtils.h
         src/MeshAnalyzer.cpp
         src/MeshAnalyzer.h
+        src/BVH.cpp
+        src/BVH.h
         ${IMGUI_SOURCES}
         # <--- ImGui forrásfájlok hozzáfűzve!
 )
@@ -133,6 +135,7 @@ add_executable(VulkanTests
         src/ResourceManager.cpp
         src/VulkanUtils.cpp
         src/MeshAnalyzer.cpp
+        src/BVH.cpp
         ${IMGUI_SOURCES}
 )
 
