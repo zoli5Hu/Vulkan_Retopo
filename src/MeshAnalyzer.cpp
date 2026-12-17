@@ -214,3 +214,34 @@ bool MeshAnalyzer::relax(std::vector<Vertex> &lowPolyVertices, const std::vector
     }
     return true;
 }
+
+MeshAnalyzer::TopologyStats MeshAnalyzer::analyzeTopology(const std::vector<int> &polygonIndices) {
+    TopologyStats stats{};
+    int currentFaceVertices = 0;
+
+    for (int idx : polygonIndices) {
+        if (idx == -1) {
+            if (currentFaceVertices >= 3) {
+                stats.polygonCounts[currentFaceVertices]++;
+                stats.totalFaces++;
+            }
+            currentFaceVertices = 0;
+        } else {
+            currentFaceVertices++;
+        }
+    }
+
+    // Ha az utolsó lap mögött nem volt lezáró -1
+    if (currentFaceVertices >= 3) {
+        stats.polygonCounts[currentFaceVertices]++;
+        stats.totalFaces++;
+    }
+
+    if (stats.totalFaces > 0) {
+        auto quadIt = stats.polygonCounts.find(4);
+        int quadCount = (quadIt != stats.polygonCounts.end()) ? quadIt->second : 0;
+        stats.quadRatio = (static_cast<float>(quadCount) / static_cast<float>(stats.totalFaces)) * 100.0f;
+    }
+
+    return stats;
+}

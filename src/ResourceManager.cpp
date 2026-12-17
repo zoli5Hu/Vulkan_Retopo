@@ -142,7 +142,7 @@ bool ResourceManager::exportModell(const std::string &filename, std::vector<Vert
  * @param vertexBufferMemory Referencia a puffer mögötti dedikált GPU memóriára.
  * @param vertices A C++ által (CPU memóriában) tárolt térbeli pontok listája.
  */
-void ResourceManager::createVertexBuffer(VkBuffer &vertexBuffer, VkDeviceMemory &vertexBufferMemory, const std::vector<Vertex> &vertices) {
+VkDeviceSize ResourceManager::createVertexBuffer(VkBuffer &vertexBuffer, VkDeviceMemory &vertexBufferMemory, const std::vector<Vertex> &vertices) {
     VkDeviceSize bufferSize = sizeof(vertices[0]) * vertices.size();
 
     // 1. Létrehozzuk a logikai "Tároló" objektumot
@@ -179,6 +179,8 @@ void ResourceManager::createVertexBuffer(VkBuffer &vertexBuffer, VkDeviceMemory 
     vkMapMemory(device, vertexBufferMemory, 0, bufferSize, 0, &data);
     memcpy(data, vertices.data(), (size_t) bufferSize);
     vkUnmapMemory(device, vertexBufferMemory);
+
+    return memRequirements.size;
 }
 
 /**
@@ -186,7 +188,7 @@ void ResourceManager::createVertexBuffer(VkBuffer &vertexBuffer, VkDeviceMemory 
  * Az Index Buffer tárolja a rajzolási sorrendet (sorszámokat), amelyek a deduplikált Vertex Buffer pontjaira mutatnak.
  * Ennek használatával drasztikusan csökkenthető a VRAM sávszélesség-igénye geometriai renderelésnél.
  */
-void ResourceManager::createIndexBuffer(VkBuffer &indexBuffer, VkDeviceMemory &indexBufferMemory, const std::vector<uint32_t> &indices) {
+VkDeviceSize ResourceManager::createIndexBuffer(VkBuffer &indexBuffer, VkDeviceMemory &indexBufferMemory, const std::vector<uint32_t> &indices) {
     VkDeviceSize bufferSize = sizeof(indices[0]) * indices.size();
 
     // 1. Logikai puffer létrehozása
@@ -222,6 +224,8 @@ void ResourceManager::createIndexBuffer(VkBuffer &indexBuffer, VkDeviceMemory &i
     vkMapMemory(device, indexBufferMemory, 0, bufferSize, 0, &data);
     memcpy(data, indices.data(), (size_t) bufferSize);
     vkUnmapMemory(device, indexBufferMemory);
+
+    return memRequirements.size;
 }
 
 /**

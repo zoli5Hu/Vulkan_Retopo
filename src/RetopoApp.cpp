@@ -3,6 +3,7 @@
 #include <stdexcept>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_vulkan.h>
@@ -126,23 +127,60 @@ void RetopoApp::mainLoop() {
         }
 
 
-        // vertexek ki írása
-        ImGui::Text("vertexek száma modell 1: %s", std::to_string(loadedModels[0].vertices.size()).c_str());
-        ImGui::Text("vertexek száma modell 2: %s", std::to_string(loadedModels[1].vertices.size()).c_str());
-        ImGui::Text("összesen: %s", std::to_string(loadedModels[0].vertices.size() + loadedModels[1].vertices.size()).c_str());
+        // Csúcspontszám és VRAM memória statisztika
+        ImGui::Separator();
+        auto formatBytes = [](size_t bytes) -> std::string {
+            char buf[64];
+            if (bytes >= 1024 * 1024) {
+                std::snprintf(buf, sizeof(buf), "%.2f MB", static_cast<double>(bytes) / (1024.0 * 1024.0));
+            } else {
+                std::snprintf(buf, sizeof(buf), "%.1f KB", static_cast<double>(bytes) / 1024.0);
+            }
+            return std::string(buf);
+        };
 
-        //modell láthatóság
+        VkDeviceSize hpVram = loadedModels[0].vertexVramBytes + loadedModels[0].indexVramBytes;
+        VkDeviceSize lpVram = loadedModels[1].vertexVramBytes + loadedModels[1].indexVramBytes;
+
+        ImGui::Text("High Poly csucspontok: %zu (VRAM: %s)", loadedModels[0].vertices.size(), formatBytes(static_cast<size_t>(hpVram)).c_str());
+        ImGui::Text("Low Poly csucspontok:  %zu (VRAM: %s)", loadedModels[1].vertices.size(), formatBytes(static_cast<size_t>(lpVram)).c_str());
+        ImGui::Text("Osszes csucspont: %zu (Osszes VRAM: %s)",
+                    loadedModels[0].vertices.size() + loadedModels[1].vertices.size(),
+                    formatBytes(static_cast<size_t>(hpVram + lpVram)).c_str());
+
+        // Low Poly topológiai összefoglaló (Tri / Quad / N-gon arány)
+        if (loadedModels[1].isLoaded && lowPolyTopology.totalFaces > 0) {
+            ImGui::Separator();
+            ImGui::TextColored(ImVec4(0.0f, 0.8f, 1.0f, 1.0f), "LOW POLY TOPOLOGIA");
+            ImGui::Text("Osszes lap: %d", lowPolyTopology.totalFaces);
+            for (const auto& [sides, count] : lowPolyTopology.polygonCounts) {
+                if (sides == 3) {
+                    ImGui::Text("  Haromszog (Tri): %d db", count);
+                } else if (sides == 4) {
+                    ImGui::Text("  Negyszog (Quad): %d db", count);
+                } else {
+                    ImGui::Text("  %d-szog (N-gon): %d db", sides, count);
+                }
+            }
+            ImVec4 quadCol = (lowPolyTopology.quadRatio >= 90.0f)
+                ? ImVec4(0.2f, 1.0f, 0.2f, 1.0f)
+                : (lowPolyTopology.quadRatio >= 50.0f ? ImVec4(1.0f, 0.8f, 0.2f, 1.0f) : ImVec4(1.0f, 0.3f, 0.3f, 1.0f));
+            ImGui::TextColored(quadCol, "Quad-arany: %.1f%%", lowPolyTopology.quadRatio);
+        }
+
+        // Modell láthatóság
+        ImGui::Separator();
         if (loadedModels[0].isLoaded) {
-            ImGui::Checkbox("Megjelenites modell 1##hp", &loadedModels[0].isVisible);
+            ImGui::Checkbox("High Poly lathato##hp", &loadedModels[0].isVisible);
             ImGui::SameLine();
             ImGui::Checkbox("Wireframe##hp", &loadedModels[0].isWireframe);
         }
         if (loadedModels[1].isLoaded) {
-            ImGui::Checkbox("Megjelenites modell 2##lp", &loadedModels[1].isVisible);
+            ImGui::Checkbox("Low Poly lathato##lp", &loadedModels[1].isVisible);
             ImGui::SameLine();
             ImGui::Checkbox("Wireframe##lp", &loadedModels[1].isWireframe);
             ImGui::SameLine();
-            if (ImGui::Button("Reset modell 2##reset")) {
+            if (ImGui::Button("Reset Low Poly##reset")) {
                 if (!OriginalVertices.empty()) {
                     loadedModels[1].vertices = OriginalVertices;
                     hasBaselineStats = false;
@@ -151,7 +189,7 @@ void RetopoApp::mainLoop() {
                     vkDeviceWaitIdle(vulkanContext->device);
                     vkDestroyBuffer(vulkanContext->device, loadedModels[1].vertexBuffer, nullptr);
                     vkFreeMemory(vulkanContext->device, loadedModels[1].vertexBufferMemory, nullptr);
-                    resourceManager->createVertexBuffer(loadedModels[1].vertexBuffer, loadedModels[1].vertexBufferMemory, loadedModels[1].vertices);
+                    loadedModels[1].vertexVramBytes = resourceManager->createVertexBuffer(loadedModels[1].vertexBuffer, loadedModels[1].vertexBufferMemory, loadedModels[1].vertices);
                 }
             }
         }
@@ -161,7 +199,7 @@ void RetopoApp::mainLoop() {
                 vkDeviceWaitIdle(vulkanContext->device);
                 vkDestroyBuffer(vulkanContext->device, loadedModels[1].vertexBuffer, nullptr);
                 vkFreeMemory(vulkanContext->device, loadedModels[1].vertexBufferMemory, nullptr);
-                resourceManager->createVertexBuffer(loadedModels[1].vertexBuffer, loadedModels[1].vertexBufferMemory, loadedModels[1].vertices);
+                loadedModels[1].vertexVramBytes = resourceManager->createVertexBuffer(loadedModels[1].vertexBuffer, loadedModels[1].vertexBufferMemory, loadedModels[1].vertices);
             };
 
             auto ensureBaseline = [&]() {
@@ -190,7 +228,7 @@ void RetopoApp::mainLoop() {
             static float bvhTimeMs = 0.0f;
             ImGui::SliderFloat("Sigma hatar", &sigmaMultiplier, 1.0f, 6.0f, "%.1f sigma");
             ImGui::Checkbox("BVH gyorsitas (Octree)", &useBVH);
-            if (ImGui::Button("Kiszinezi ak ülömbséget")) {
+            if (ImGui::Button("Elteres elemzese (Hoterkep)")) {
                 auto startTime = std::chrono::high_resolution_clock::now();
                 voronoiResult = MeshAnalyzer::simpledistance(loadedModels[0].vertices, loadedModels[1].vertices, sigmaMultiplier, true, &currentStats, useBVH);
                 auto endTime = std::chrono::high_resolution_clock::now();
@@ -706,18 +744,21 @@ void RetopoApp::loadModelIntoSlot(int slot, const std::string& filepath, std::st
         loadedModels[slot].vertices.clear();
         loadedModels[slot].indices.clear();
         loadedModels[slot].idicateschange.clear();
+        loadedModels[slot].vertexVramBytes = 0;
+        loadedModels[slot].indexVramBytes = 0;
         loadedModels[slot].isLoaded = false;
     }
 
     // 3. Az új modell beolvasása a megtisztított helyre
     try {
         resourceManager->loadModel(filepath, loadedModels[slot].vertices, loadedModels[slot].indices, loadedModels[slot].idicateschange);
-        resourceManager->createVertexBuffer(loadedModels[slot].vertexBuffer, loadedModels[slot].vertexBufferMemory, loadedModels[slot].vertices);
-        resourceManager->createIndexBuffer(loadedModels[slot].indexBuffer, loadedModels[slot].indexBufferMemory, loadedModels[slot].indices);
+        loadedModels[slot].vertexVramBytes = resourceManager->createVertexBuffer(loadedModels[slot].vertexBuffer, loadedModels[slot].vertexBufferMemory, loadedModels[slot].vertices);
+        loadedModels[slot].indexVramBytes = resourceManager->createIndexBuffer(loadedModels[slot].indexBuffer, loadedModels[slot].indexBufferMemory, loadedModels[slot].indices);
 
         loadedModels[slot].isLoaded = true;
         if (slot == 1) {
             OriginalVertices = loadedModels[slot].vertices;
+            lowPolyTopology = MeshAnalyzer::analyzeTopology(loadedModels[slot].idicateschange);
         }
         hasBaselineStats = false;
         hasCurrentStats = false;

@@ -173,3 +173,27 @@ TEST(ResourceManagerTest, ExportModellPreservesQuadsAndTriangles) {
     EXPECT_EQ(faceLines[0], "f 1 2 3 4"); // Quad megőrizve!
     EXPECT_EQ(faceLines[1], "f 2 5 3");   // Háromszög megőrizve!
 }
+
+// 7. Teszt: Topológiai elemző (Tri/Quad/N-gon darabszám, Quad-arány %, hibás <3 pontos lapok kiszűrése)
+TEST(MeshAnalyzerTest, AnalyzeTopologyCountsFacesAndIgnoresDegenerate) {
+    // 2 db quad (4 pont), 1 db háromszög (3 pont), 1 db ötszög (5 pont),
+    // + 1 db hibás 2-pontos él (0,1,-1) és 1 db üres -1 elválasztó
+    std::vector<int> polyIndices = {
+        0, 1, 2, 3, -1,       // Quad #1
+        4, 5, 6, 7, -1,       // Quad #2
+        1, 2, 5, -1,          // Háromszög #1
+        0, 2, 4, 6, 8, -1,    // Ötszög #1
+        0, 1, -1,             // Érvénytelen (csak 2 pont -> eldobandó!)
+        -1                    // Üres elválasztó -> eldobandó!
+    };
+
+    auto stats = MeshAnalyzer::analyzeTopology(polyIndices);
+
+    EXPECT_EQ(stats.totalFaces, 4);
+    EXPECT_EQ(stats.polygonCounts[3], 1);
+    EXPECT_EQ(stats.polygonCounts[4], 2);
+    EXPECT_EQ(stats.polygonCounts[5], 1);
+    EXPECT_EQ(stats.polygonCounts.count(2), 0u); // 2-pontos él nem számíthat lapnak
+    EXPECT_EQ(stats.polygonCounts.count(0), 0u);
+    EXPECT_FLOAT_EQ(stats.quadRatio, 50.0f);     // 2 / 4 = 50%
+}

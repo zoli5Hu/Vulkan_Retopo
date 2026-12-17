@@ -122,6 +122,7 @@ private:
 
     MeshAnalyzer::AnalysisStats baselineStats{}; ///< Kiinduló (optimalizálás előtti) elemzési statisztika
     MeshAnalyzer::AnalysisStats currentStats{};  ///< Legutóbbi (optimalizálás utáni) elemzési statisztika
+    MeshAnalyzer::TopologyStats lowPolyTopology{}; ///< Low Poly modell topológiai (Tri/Quad/N-gon) eloszlása
     bool hasBaselineStats = false;               ///< Van-e már rögzített kiinduló statisztika
     bool hasCurrentStats = false;                ///< Van-e már megjeleníthető statisztika
     std::unordered_map<Vertex, std::unordered_map<Vertex, float>> voronoiResult; ///< Gyorsítótárazott Voronoi-távolságok

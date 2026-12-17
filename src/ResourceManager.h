@@ -16,8 +16,10 @@ struct ModelData {
     std::vector<uint32_t> indices;                 /**< A rajzolási sorrendet (háromszögeket) meghatározó indexek. */
     VkBuffer vertexBuffer = VK_NULL_HANDLE;        /**< A GPU-n lefoglalt logikai tároló a térbeli pontoknak. */
     VkDeviceMemory vertexBufferMemory = VK_NULL_HANDLE; /**< A Vertex Buffer mögötti dedikált fizikai VRAM terület. */
+    VkDeviceSize vertexVramBytes = 0;              /**< A Vulkan driver által ténylegesen lefoglalt Vertex Buffer VRAM méret (bájt). */
     VkBuffer indexBuffer = VK_NULL_HANDLE;         /**< A GPU-n lefoglalt logikai tároló az indexeknek. */
     VkDeviceMemory indexBufferMemory = VK_NULL_HANDLE;  /**< Az Index Buffer mögötti dedikált fizikai VRAM terület. */
+    VkDeviceSize indexVramBytes = 0;               /**< A Vulkan driver által ténylegesen lefoglalt Index Buffer VRAM méret (bájt). */
     bool isLoaded = false;                         /**< Igaz, ha a modell hibamentesen betöltődött a videókártyára. */
     bool isVisible = true;                         /**< Igaz, ha a modell látható a jelenetben. */
     bool isWireframe = false;
@@ -61,8 +63,8 @@ public:
      * @param vertexBufferMemory Hivatkozás a dedikált fizikai VRAM memóriára.
      * @param vertices A másolandó (forrás) adatokat tartalmazó C++ tömb.
      */
-    void createVertexBuffer(VkBuffer &vertexBuffer, VkDeviceMemory &vertexBufferMemory,
-                            const std::vector<Vertex> &vertices);
+    VkDeviceSize createVertexBuffer(VkBuffer &vertexBuffer, VkDeviceMemory &vertexBufferMemory,
+                                    const std::vector<Vertex> &vertices);
 
     /**
      * @brief Létrehoz egy Index Buffert a GPU-n, és átmásolja bele a rajzolási sorszámokat a RAM-ból.
@@ -70,8 +72,8 @@ public:
      * @param indexBufferMemory Hivatkozás a dedikált fizikai VRAM memóriára.
      * @param indices A másolandó (forrás) adatokat tartalmazó C++ tömb.
      */
-    void createIndexBuffer(VkBuffer &indexBuffer, VkDeviceMemory &indexBufferMemory,
-                           const std::vector<uint32_t> &indices);
+    VkDeviceSize createIndexBuffer(VkBuffer &indexBuffer, VkDeviceMemory &indexBufferMemory,
+                                   const std::vector<uint32_t> &indices);
 
     /**
      * @brief Képet és memóriát foglal a videókártyán a mélységi teszteléshez (Z-Buffer).
