@@ -1,55 +1,58 @@
 #include "BVH.h"
 
-
-
-bool BVH::BuildBVH(const std::vector<Vertex> &lowpoly, BWHnode& node , int leafsize) {
+//az a feladata hogy elindítsa rekurziót és átadja az indacates tömböt
+bool BVH::BuildBVH(const std::vector<Vertex> &lowpoly, BWHnode &node, int leafsize) {
     if (lowpoly.empty()) {
         return false;
     }
-    if (node.vertices.empty()) {
-        //find max x,y,z min x,y,z
-        std::vector<Vertex> vertices(6, lowpoly[0]);
-        for (int i = 0; i < lowpoly.size(); i++) {
-            if (vertices[0].pos.x > lowpoly[i].pos.x) {
-                vertices[0] = lowpoly[i];
-            }
-            if (vertices[1].pos.x < lowpoly[i].pos.x) {
-                vertices[1] = lowpoly[i];
-            }
-            if (vertices[2].pos.y > lowpoly[i].pos.y) {
-                vertices[2] = lowpoly[i];
-            }
-            if (vertices[3].pos.y < lowpoly[i].pos.y) {
-                vertices[3] = lowpoly[i];
-            }
-            if (vertices[4].pos.z > lowpoly[i].pos.z) {
-                vertices[4] = lowpoly[i];
-            }
-            if (vertices[5].pos.z < lowpoly[i].pos.z) {
-                vertices[5] = lowpoly[i];
-            }
-        }
-        node.vertices = vertices;
+    //ha lenne benne vlamai ürítás
+    node = BWHnode();
+
+    std::vector<uint32_t> indicates;
+    indicates.reserve(lowpoly.size());
+
+    for (uint32_t i = 0; i < lowpoly.size(); ++i) {
+        indicates.push_back(i);
     }
+
+    BuildNode(lowpoly, indicates, node, leafsize, 20);
     return true;
 };
 
-//true az egyenes
-bool BVH::isRotation(const std::vector<Vertex>& vertices) {
+void BVH::BuildNode(const std::vector<Vertex> &lowpoly, const std::vector<uint32_t> &indicates, BWHnode &node, int leafsize, int depth) {
+    //körülhatároló doboz meghatározása
+    node.minbound = lowpoly[indicates[0]].pos;
+    node.maxbound = lowpoly[indicates[0]].pos;
 
-    if (vertices.size() != 6) {
-        return false;
+    for (int i = 0; i < indicates.size(); ++i) {
+        node.maxbound = glm::max(node.maxbound, lowpoly[indicates[i]].pos);
+        node.minbound = glm::min(node.minbound, lowpoly[indicates[i]].pos);
     }
-    if (vertices[0].pos.y != vertices[1].pos.y || vertices[0].pos.z != vertices[1].pos.z) {
-        return false;
+
+    if (indicates.size() <= leafsize || depth <= 0) {
+        node.pointers = indicates;
+        return;
     }
-    if (vertices[2].pos.x != vertices[3].pos.x || vertices[2].pos.z != vertices[3].pos.z) {
-        return false;
+    //8 adolás
+    std::vector<uint32_t> childIndicates[8];
+
+    glm::vec3 center = (node.minbound + node.maxbound) * 0.5f;
+    for (int i = 0; i < indicates.size(); ++i) {
+        glm::vec3 pos = lowpoly[indicates[i]].pos;
+
+        int childIndex = 0;
+        if (pos.x > center.x) childIndex += 1;
+        if (pos.y > center.y) childIndex += 2;
+        if (pos.z > center.z) childIndex += 4;
+
+        childIndicates[childIndex].push_back(indicates[i]);
     }
-    if (vertices[4].pos.x != vertices[5].pos.x || vertices[4].pos.y != vertices[5].pos.y) {
-        return false;
-    }
-    return true;
-}
 
 
+
+
+
+    return BuildNode(lowpoly, indicates, node, leafsize, depth - 1);
+
+
+};

@@ -6,15 +6,19 @@
 #include "Vertex.h"
 
 
-
-
 class BVH {
 public:
-    struct BWHnode {
-        std::vector<Vertex> vertices; //hatérolók
-    };
 
-    static bool BuildBVH(const std::vector<Vertex> &lowpoly, BWHnode& node , int leafsize = 3);
-    static bool isRotation(const std::vector<Vertex>& vertices);
+    struct BWHnode {
+        glm::vec3 minbound;
+        glm::vec3 maxbound;
+        std::vector<uint32_t> pointers;
+        std::vector<BWHnode> childrenNodes;
+    };
+    //külső meghívó tisztább
+    static bool BuildBVH(const std::vector<Vertex> &lowpoly, BWHnode &node, int leafsize = 3);
+    //recursive fg
+    static void BuildNode(const std::vector<Vertex> &lowpoly, const std::vector<uint32_t> &indicates, BWHnode &node, int leafsize, int depth);
 };
+
 
