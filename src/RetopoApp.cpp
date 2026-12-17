@@ -752,6 +752,13 @@ void RetopoApp::loadModelIntoSlot(int slot, const std::string& filepath, std::st
     // 3. Az új modell beolvasása a megtisztított helyre
     try {
         resourceManager->loadModel(filepath, loadedModels[slot].vertices, loadedModels[slot].indices, loadedModels[slot].idicateschange);
+
+        // Slot szerinti finom alapszín-megkülönböztetés (High Poly = meleg agyag, Low Poly = hűvös kékesszürke)
+        glm::vec3 baseColor = (slot == 0) ? glm::vec3(0.80f, 0.77f, 0.73f) : glm::vec3(0.62f, 0.74f, 0.86f);
+        for (auto &v : loadedModels[slot].vertices) {
+            v.color = baseColor;
+        }
+
         loadedModels[slot].vertexVramBytes = resourceManager->createVertexBuffer(loadedModels[slot].vertexBuffer, loadedModels[slot].vertexBufferMemory, loadedModels[slot].vertices);
         loadedModels[slot].indexVramBytes = resourceManager->createIndexBuffer(loadedModels[slot].indexBuffer, loadedModels[slot].indexBufferMemory, loadedModels[slot].indices);
 

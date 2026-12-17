@@ -10,10 +10,15 @@ layout(binding = 0) uniform UniformBufferObject {
 layout(location = 0) in vec3 inPosition; // Ezt adtuk meg az előbb (3D)
 layout(location = 1) in vec3 inColor;
 
-layout(location = 0) out vec3 fragColor; //
+layout(location = 0) out vec3 fragColor;
+layout(location = 1) out vec3 fragViewPos;
 
 void main() {
+    // Kamera-térbeli (View-Space) pozíció a Blinn-Phong megvilágításhoz
+    vec4 viewPos = ubo.view * ubo.model * vec4(inPosition, 1.0);
+    fragViewPos = viewPos.xyz;
+
     // Összeszorozzuk a mátrixokat a pozícióval (Jobbról balra olvasandó!)
-    gl_Position = ubo.proj * ubo.view * ubo.model * vec4(inPosition, 1.0);
-    fragColor = inColor; //
+    gl_Position = ubo.proj * viewPos;
+    fragColor = inColor;
 }

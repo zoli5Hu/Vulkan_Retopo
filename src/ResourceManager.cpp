@@ -59,13 +59,8 @@ void ResourceManager::loadModel(const std::string &filename, std::vector<Vertex>
                 attrib.vertices[3 * index.vertex_index + 2]
             };
 
-            // 2. Ideiglenes szín generálása a térbeli pozíció alapján (mivel jelenleg nincs textúra)
-            // A std::max biztosítja, hogy a színértékek ne menjenek 0.0 (fekete) alá
-            vertex.color = {
-                std::max(0.0f, vertex.pos.x + 0.5f),
-                std::max(0.0f, vertex.pos.y + 0.5f),
-                std::max(0.0f, vertex.pos.z + 0.5f)
-            };
+            // 2. Semleges, Blender-stílusú alap agyagszín a Phong megvilágításhoz
+            vertex.color = { 0.76f, 0.76f, 0.78f };
 
             // 3. Duplikáció-ellenőrzés
             // Ha ezt a pontos Vertex (pos + color) konfigurációt még nem láttuk,
