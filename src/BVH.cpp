@@ -52,7 +52,26 @@ void BVH::BuildNode(const std::vector<Vertex> &lowpoly, const std::vector<uint32
 
 
 
-    return BuildNode(lowpoly, indicates, node, leafsize, depth - 1);
+    // Biztonsági fék: ha valamiért minden pont 1 kosárba esett, legyen levél
+    int nonEmptyCount = 0;
+    for (int i = 0; i < 8; ++i) {
+        if (!childIndicates[i].empty()) {
+            nonEmptyCount++;
+        }
+    }
+    if (nonEmptyCount <= 1) {
+        node.pointers = indicates;
+        return;
+    }
 
+    // Fa-tisztítás + rekurzió: csak a nem üres kosarakból építünk gyereket!
+    for (int i = 0; i < 8; ++i) {
+        if (childIndicates[i].empty()) {
+            continue;
+        }
+        BWHnode child;
+        BuildNode(lowpoly, childIndicates[i], child, leafsize, depth - 1);
+        node.childrenNodes.push_back(std::move(child));
+    }
 
 };

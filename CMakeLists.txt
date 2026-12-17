@@ -44,15 +44,15 @@ include(FetchContent)
 FetchContent_Declare(glfw GIT_REPOSITORY https://github.com/glfw/glfw.git GIT_TAG 3.4)
 
 # GLM (3D Matematika)
-FetchContent_Declare(glm GIT_REPOSITORY https://github.com/g-truc/glm.git GIT_TAG master)
+FetchContent_Declare(glm GIT_REPOSITORY https://github.com/g-truc/glm.git GIT_TAG 1.0.3)
 FetchContent_MakeAvailable(glm)
 
 # TinyObjLoader (Modell betöltő)
-FetchContent_Declare(tinyobjloader GIT_REPOSITORY https://github.com/tinyobjloader/tinyobjloader.git GIT_TAG release)
+FetchContent_Declare(tinyobjloader GIT_REPOSITORY https://github.com/tinyobjloader/tinyobjloader.git GIT_TAG v2.0.0rc13)
 FetchContent_MakeAvailable(tinyobjloader)
 
 # Dear ImGui (Felhasználói felület)
-FetchContent_Declare(imgui GIT_REPOSITORY https://github.com/ocornut/imgui.git GIT_TAG master)
+FetchContent_Declare(imgui GIT_REPOSITORY https://github.com/ocornut/imgui.git GIT_TAG v1.93.1)
 FetchContent_MakeAvailable(imgui)
 
 # --- ÚJ: NATIVE FILE DIALOG (NFD) LETÖLTÉSE ---
@@ -128,6 +128,7 @@ FetchContent_MakeAvailable(googletest)
 
 add_executable(VulkanTests
         tests/test_main.cpp
+        tests/test_bvh.cpp
         src/Pipeline.cpp
         src/RetopoApp.cpp
         src/VulkanContext.cpp
