@@ -186,12 +186,20 @@ void RetopoApp::mainLoop() {
             };
 
             ImGui::Separator();
+            static bool useBVH = true;
+            static float bvhTimeMs = 0.0f;
             ImGui::SliderFloat("Sigma hatar", &sigmaMultiplier, 1.0f, 6.0f, "%.1f sigma");
+            ImGui::Checkbox("BVH gyorsitas (Octree)", &useBVH);
             if (ImGui::Button("Kiszinezi ak ülömbséget")) {
                 auto startTime = std::chrono::high_resolution_clock::now();
-                voronoiResult = MeshAnalyzer::simpledistance(loadedModels[0].vertices, loadedModels[1].vertices, sigmaMultiplier, true, &currentStats);
+                voronoiResult = MeshAnalyzer::simpledistance(loadedModels[0].vertices, loadedModels[1].vertices, sigmaMultiplier, true, &currentStats, useBVH);
                 auto endTime = std::chrono::high_resolution_clock::now();
-                simpleDistanceTimeMs = std::chrono::duration<float, std::chrono::milliseconds::period>(endTime - startTime).count();
+                float elapsedMs = std::chrono::duration<float, std::chrono::milliseconds::period>(endTime - startTime).count();
+                if (useBVH) {
+                    bvhTimeMs = elapsedMs;
+                } else {
+                    simpleDistanceTimeMs = elapsedMs;
+                }
 
                 if (voronoiResult.empty()) {
                     std::cout << "Hiba: Nem sikerult kiszinezni a Low Poly modellt, mert nincs High Poly modell betoltve!" << std::endl;
@@ -201,11 +209,17 @@ void RetopoApp::mainLoop() {
                         baselineStats = currentStats;
                         hasBaselineStats = true;
                     }
-                    std::cout << "Sikeres szinezés! (" << simpleDistanceTimeMs << " ms)" << std::endl;
+                    std::cout << "Sikeres szinezés (" << (useBVH ? "BVH" : "Simple") << "): " << elapsedMs << " ms" << std::endl;
                     updateLowPolyBuffer();
                 }
             }
             ImGui::Text("Futasi ido (Simple): %.2f ms", simpleDistanceTimeMs);
+            ImGui::Text("Futasi ido (BVH):    %.2f ms", bvhTimeMs);
+            if (simpleDistanceTimeMs > 0.0f && bvhTimeMs > 0.0f) {
+                float speedup = simpleDistanceTimeMs / bvhTimeMs;
+                ImVec4 col = (speedup >= 1.0f) ? ImVec4(0.2f, 1.0f, 0.2f, 1.0f) : ImVec4(1.0f, 0.3f, 0.3f, 1.0f);
+                ImGui::TextColored(col, "Gyorsulas (BVH vs Simple): %.2fx", speedup);
+            }
             if (hasCurrentStats) {
                 drawFloatDiff("Atlagos tavolsag", currentStats.avg, baselineStats.avg);
                 drawFloatDiff("Szoras", currentStats.szoras, baselineStats.szoras);

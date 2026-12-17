@@ -1,5 +1,10 @@
 #include "BVH.h"
 
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <limits>
+
 //az a feladata hogy elindítsa rekurziót és átadja az indacates tömböt
 bool BVH::BuildBVH(const std::vector<Vertex> &lowpoly, BWHnode &node, int leafsize) {
     if (lowpoly.empty()) {
@@ -75,3 +80,66 @@ void BVH::BuildNode(const std::vector<Vertex> &lowpoly, const std::vector<uint32
     }
 
 };
+
+bool BVH::BVHSearch(const std::vector<Vertex> &lowpoly , const BWHnode &node, const Vertex &highpoly_point, float &outDistance , uint32_t &outIndex, bool isRoot) {
+    if (isRoot) {
+        outDistance = std::numeric_limits<float>::max();
+    }
+    //nem üres
+    if (lowpoly.empty() || (node.childrenNodes.empty() && node.pointers.empty())) {
+        return false;
+    }
+
+    if (!node.pointers.empty()) {
+        for (int i = 0; i < node.pointers.size(); ++i) {
+            //kiszámolom a távolságot a highpoly pont és a lowpoly pont között és beíro ma ciklus végén a legjobbat
+            glm::vec3 diff = highpoly_point.pos - lowpoly[node.pointers[i]].pos;
+            float dist = glm::dot(diff, diff);
+            if (dist < outDistance) {
+                outDistance = dist;
+                outIndex = node.pointers[i];
+            }
+        }
+        if (isRoot) {
+            outDistance = std::sqrt(outDistance);
+        }
+        return true;
+    }
+
+
+    //megnézzük a gyerekek boundja mennyire közel van a highpoly ponthoz és kiválasztjuk a legközelebbit
+
+    // 1. CIKLUS: Csak lemérjük mindegyik gyerek-doboz távolságát, majd sorba rendezzük őket
+    std::array<std::pair<float, int>, 8> childOrder;
+    int count = static_cast<int>(node.childrenNodes.size());
+
+    for (int i = 0; i < count; ++i) {
+        glm::vec3 boundmin = node.childrenNodes[i].minbound;
+        glm::vec3 boundmax = node.childrenNodes[i].maxbound;
+
+        glm::vec3 closest = glm::clamp(highpoly_point.pos, boundmin, boundmax);
+        glm::vec3 diff = highpoly_point.pos - closest;
+        float boxDistSq = glm::dot(diff, diff);
+
+        childOrder[i] = {boxDistSq, i}; // {doboz távolsága, hányadik gyerek}
+    }
+
+    std::sort(childOrder.begin(), childOrder.begin() + count); // legközelebbi doboz kerül előre!
+
+    // 2. CIKLUS: Végigmegyünk a sorba rendezett gyerekeken (FIGYELEM: nincs előtte "return"!)
+    for (int i = 0; i < count; ++i) {
+        if (childOrder[i].first >= outDistance) {
+            break; // Ha az eddigi legjobb pontunk közelebb van, mint ez a doboz -> VÁGÁS!
+        }
+        BVHSearch(lowpoly, node.childrenNodes[childOrder[i].second], highpoly_point, outDistance, outIndex, false);
+    }
+    if (isRoot) {
+        outDistance = std::sqrt(outDistance);
+    }
+    return true;
+
+
+
+
+};
+

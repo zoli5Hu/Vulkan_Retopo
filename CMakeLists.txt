@@ -129,6 +129,7 @@ FetchContent_MakeAvailable(googletest)
 add_executable(VulkanTests
         tests/test_main.cpp
         tests/test_bvh.cpp
+        tests/test_meshanalyzer.cpp
         src/Pipeline.cpp
         src/RetopoApp.cpp
         src/VulkanContext.cpp

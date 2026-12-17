@@ -23,7 +23,7 @@ public:
     };
 
     //egyszerű összehasonlítás távolságra
-    static std::unordered_map<Vertex, std::unordered_map<Vertex, float>> simpledistance(const std::vector<Vertex> &highPolyVertices, std::vector<Vertex> &lowPolyVertices, float sigmaMultiplier = 3.0f, bool colorizeOn = true, AnalysisStats* = nullptr );
+    static std::unordered_map<Vertex, std::unordered_map<Vertex, float>> simpledistance(const std::vector<Vertex> &highPolyVertices, std::vector<Vertex> &lowPolyVertices, float sigmaMultiplier = 3.0f, bool colorizeOn = true, AnalysisStats* stats = nullptr, bool useBVH = true);
     static float sigma(float avg, const std::vector<float> &numbers);
     static bool shrinkwrap(std::unordered_map<Vertex, std::unordered_map<Vertex, float>> distances, std::vector<Vertex> &lowPolyVertex);
 

@@ -19,6 +19,8 @@ public:
     static bool BuildBVH(const std::vector<Vertex> &lowpoly, BWHnode &node, int leafsize = 3);
     //recursive fg
     static void BuildNode(const std::vector<Vertex> &lowpoly, const std::vector<uint32_t> &indicates, BWHnode &node, int leafsize, int depth);
+    //kereséss kell távolság kell legközelebbii pont és minez a highpoly ponthoz
+    static bool BVHSearch(const std::vector<Vertex> &lowpoly, const BWHnode &node, const Vertex& highpoly_point, float &outDistance, uint32_t &outIndex, bool isRoot = true);
 };
 
 

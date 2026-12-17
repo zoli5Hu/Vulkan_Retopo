@@ -1,3 +1,4 @@
+#include <random>
 #include <gtest/gtest.h>
 #include "BVH.h"
 
@@ -55,4 +56,75 @@ TEST(BVHTest, CubeSubdividesWithoutLosingPoints) {
     EXPECT_EQ(root.childrenNodes.size(), 8); // mind a 8 sarok külön oktánsba került!
     EXPECT_TRUE(root.pointers.empty());      // a gyökér belső csomópont, üres
     EXPECT_EQ(countLeafPoints(root), 8);     // egyetlen pont sem veszett el!
+}
+
+
+// 4. Teszt: Üres fán a keresés is false-t ad, nem omlik össze
+TEST(BVHTest, SearchEmptyInputReturnsFalse) {
+    std::vector<Vertex> emptyVertices;
+    BVH::BWHnode root;
+    float dist = 0.0f;
+    uint32_t idx = 0;
+    Vertex query{glm::vec3(0.0f), glm::vec3(1.0f)};
+    EXPECT_FALSE(BVH::BVHSearch(emptyVertices, root, query, dist, idx));
+}
+
+// 5. Teszt: Kézzel ellenőrzött keresés (pontos index és távolság)
+TEST(BVHTest, SearchFindsExactCorner) {
+    std::vector<Vertex> points = {
+        {glm::vec3(-2.0f, 0.0f, 0.0f), {}}, // index 0
+        {glm::vec3( 2.0f, 0.0f, 0.0f), {}}, // index 1
+        {glm::vec3( 0.0f, 2.0f, 0.0f), {}}, // index 2
+        {glm::vec3( 0.0f,-2.0f, 0.0f), {}}, // index 3
+        {glm::vec3( 0.0f, 0.0f, 2.0f), {}}, // index 4
+        {glm::vec3( 0.0f, 0.0f,-2.0f), {}}  // index 5
+    };
+
+    BVH::BWHnode root;
+    ASSERT_TRUE(BVH::BuildBVH(points, root, 2));
+
+    // A (2.0, 0.5, 0.0) ponthoz az 1-es indexű (2, 0, 0) van legközelebb, távolság = 0.5
+    Vertex query{glm::vec3(2.0f, 0.5f, 0.0f), {}};
+    float dist = 0.0f;
+    uint32_t idx = 0;
+
+    ASSERT_TRUE(BVH::BVHSearch(points, root, query, dist, idx));
+    EXPECT_EQ(idx, 1u);
+    EXPECT_NEAR(dist, 0.5f, 1e-5f);
+}
+
+// 6. Teszt: 200 véletlen ponton 100%-ban egyezik a Brute-Force eredményével!
+TEST(BVHTest, SearchMatchesBruteForceExactly) {
+    std::mt19937 rng(42);
+    std::uniform_real_distribution<float> dist(-10.0f, 10.0f);
+
+    std::vector<Vertex> lowpoly;
+    for (int i = 0; i < 200; ++i) {
+        lowpoly.push_back({glm::vec3(dist(rng), dist(rng), dist(rng)), glm::vec3(1.0f)});
+    }
+
+    BVH::BWHnode root;
+    ASSERT_TRUE(BVH::BuildBVH(lowpoly, root, 3));
+
+    std::uniform_real_distribution<float> queryDist(-15.0f, 15.0f);
+    for (int q = 0; q < 200; ++q) {
+        Vertex query{glm::vec3(queryDist(rng), queryDist(rng), queryDist(rng)), glm::vec3(1.0f)};
+
+        // Brute-Force referencia
+        float bruteMinDist = std::numeric_limits<float>::max();
+        for (size_t i = 0; i < lowpoly.size(); ++i) {
+            float d = glm::distance(query.pos, lowpoly[i].pos);
+            if (d < bruteMinDist) {
+                bruteMinDist = d;
+            }
+        }
+
+        // Saját BVH keresés
+        float bvhDist = 0.0f;
+        uint32_t bvhIndex = 0;
+        ASSERT_TRUE(BVH::BVHSearch(lowpoly, root, query, bvhDist, bvhIndex));
+
+        EXPECT_NEAR(bvhDist, bruteMinDist, 1e-4f);
+        EXPECT_NEAR(glm::distance(query.pos, lowpoly[bvhIndex].pos), bruteMinDist, 1e-4f);
+    }
 }

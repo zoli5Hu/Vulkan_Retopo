@@ -1,4 +1,5 @@
 #include "MeshAnalyzer.h"
+#include "BVH.h"
 #include <cmath>
 #include <limits>
 #include <algorithm>
@@ -8,33 +9,46 @@ float MeshAnalyzer::sigma(float avg, const std::vector<float> &numbers) {
         return 0.0f;
     }
     float varianceSum = 0.0f;
-    for (const auto &num : numbers) {
+    for (const auto &num: numbers) {
         float diff = num - avg;
         varianceSum += diff * diff;
     }
     return std::sqrt(varianceSum / numbers.size());
 }
 
-std::unordered_map<Vertex, std::unordered_map<Vertex, float > > MeshAnalyzer::simpledistance(
-    const std::vector<Vertex> &highPolyVertices, std::vector<Vertex> &lowPolyVertices, float sigmaMultiplier, bool colorizeOn , AnalysisStats* stats) {
-    std::unordered_map<Vertex, std::unordered_map<Vertex, float > > result;
+std::unordered_map<Vertex, std::unordered_map<Vertex, float> > MeshAnalyzer::simpledistance(
+    const std::vector<Vertex> &highPolyVertices, std::vector<Vertex> &lowPolyVertices, float sigmaMultiplier,
+    bool colorizeOn, AnalysisStats *stats, bool useBVH) {
+    std::unordered_map<Vertex, std::unordered_map<Vertex, float> > result;
     float avg = 0.0f;
     if (highPolyVertices.empty() || lowPolyVertices.empty()) {
         return result;
     }
 
-    for (auto &highPolyVertex : highPolyVertices) {
-        float minDistancec = std::numeric_limits<float>::max();
-
-        Vertex closestVertex;
-        for (auto &lowPolyVertex : lowPolyVertices) {
-            float distance = glm::distance(highPolyVertex.pos, lowPolyVertex.pos);
-            if (minDistancec > distance) {
-                minDistancec = distance;
-                closestVertex = lowPolyVertex;
+    if (useBVH) {
+        BVH::BWHnode root;
+        BVH::BuildBVH(lowPolyVertices, root, 8);
+        for (const auto &highPolyVertex: highPolyVertices) {
+            float minDistancec = 0.0f;
+            uint32_t closestIdx = 0;
+            if (BVH::BVHSearch(lowPolyVertices, root, highPolyVertex, minDistancec, closestIdx)) {
+                result[lowPolyVertices[closestIdx]][highPolyVertex] = minDistancec;
             }
         }
-        result[closestVertex][highPolyVertex] = minDistancec;
+    } else {
+        for (auto &highPolyVertex: highPolyVertices) {
+            float minDistancec = std::numeric_limits<float>::max();
+
+            Vertex closestVertex;
+            for (auto &lowPolyVertex: lowPolyVertices) {
+                float distance = glm::distance(highPolyVertex.pos, lowPolyVertex.pos);
+                if (minDistancec > distance) {
+                    minDistancec = distance;
+                    closestVertex = lowPolyVertex;
+                }
+            }
+            result[closestVertex][highPolyVertex] = minDistancec;
+        }
     }
 
     // 1. Minden Voronoi-régióra kiszámoljuk a régió súlypontjának (centroid) távolságát a Low Poly csúcstól
@@ -42,10 +56,10 @@ std::unordered_map<Vertex, std::unordered_map<Vertex, float > > MeshAnalyzer::si
     std::vector<float> allRegionDistances;
     allRegionDistances.reserve(result.size());
 
-    for (const auto &regionPair : result) {
+    for (const auto &regionPair: result) {
         const Vertex &lowVertex = regionPair.first;
         glm::vec3 sulyPont(0.0f);
-        for (const auto &highPair : regionPair.second) {
+        for (const auto &highPair: regionPair.second) {
             sulyPont += highPair.first.pos; // A régióba tartozó High Poly pontok pozícióinak összeadása
         }
         sulyPont /= static_cast<float>(regionPair.second.size()); // Súlypont (átlagos pozíció) a régióban
@@ -61,7 +75,6 @@ std::unordered_map<Vertex, std::unordered_map<Vertex, float > > MeshAnalyzer::si
     }
 
 
-
     // 2. A régiók súlypont-távolságaiból számoljuk a szórást (sigma) és a határt
     float stdDev = sigma(avg, allRegionDistances);
     float sigmabordertop = avg + (sigmaMultiplier * stdDev);
@@ -69,7 +82,8 @@ std::unordered_map<Vertex, std::unordered_map<Vertex, float > > MeshAnalyzer::si
     // 3. Színezés
     int errorcount = 0;
     float maxerror = 0;
-    for (auto & color : lowPolyVertices) { // 1 low alap vertex
+    for (auto &color: lowPolyVertices) {
+        // 1 low alap vertex
         float maxDist = 0.0f;
         auto it = regionDistances.find(color);
         Vertex closestHigh = Vertex();
@@ -78,12 +92,11 @@ std::unordered_map<Vertex, std::unordered_map<Vertex, float > > MeshAnalyzer::si
         } else {
             // Ha nincs saját Voronoi-régiója (kilógó pont), megnézzük a hozzá legközelebbi High Poly pont távolságát
             maxDist = std::numeric_limits<float>::max();
-            for (const auto &highPolyVertex : highPolyVertices) {
+            for (const auto &highPolyVertex: highPolyVertices) {
                 float dist = glm::distance(color.pos, highPolyVertex.pos);
                 if (dist < maxDist) {
                     maxDist = dist;
                     closestHigh = highPolyVertex;
-
                 }
             }
         }
@@ -99,7 +112,6 @@ std::unordered_map<Vertex, std::unordered_map<Vertex, float > > MeshAnalyzer::si
                     color.color = glm::vec3(normalizedValue, 1.0f - normalizedValue, 0.0f); // Zöld -> Piros skála
                 }
             } else {
-
                 // Ha a szigmás határon kívül van, lilára színezzük (kiugró érték / outlier)
                 errorcount++;
                 if (colorizeOn) {
@@ -110,7 +122,6 @@ std::unordered_map<Vertex, std::unordered_map<Vertex, float > > MeshAnalyzer::si
                 }
             }
         } else {
-
             color.color = glm::vec3(0.0f, 1.0f, 0.0f);
         }
     }
@@ -122,40 +133,41 @@ std::unordered_map<Vertex, std::unordered_map<Vertex, float > > MeshAnalyzer::si
     }
     return result;
 }
+
 // low vertex , high vertex , lowvertex távolság hightól
-bool MeshAnalyzer::shrinkwrap(std::unordered_map<Vertex, std::unordered_map<Vertex, float>> distances, std::vector<Vertex> &lowPolyVertex) {
+bool MeshAnalyzer::shrinkwrap(std::unordered_map<Vertex, std::unordered_map<Vertex, float> > distances,
+                              std::vector<Vertex> &lowPolyVertex) {
     if (distances.empty() || lowPolyVertex.empty()) {
         return false;
     }
-    for (auto &original_lowpoly : lowPolyVertex) {
+    for (auto &original_lowpoly: lowPolyVertex) {
         auto it = distances.find(original_lowpoly);
         if (it != distances.end()) {
             float min = std::numeric_limits<float>::max();
             glm::vec3 minVec3;
-            for (auto & df : it->second) {
+            for (auto &df: it->second) {
                 if (df.second < min) {
                     min = df.second;
                     minVec3 = df.first.pos;
                 }
             }
             original_lowpoly.pos = minVec3;
-
         }
     }
     return true;
 };
 
-bool MeshAnalyzer::relax(std::vector<Vertex> &lowPolyVertices, const std::vector<uint32_t> &lowPolyIndices, const std::vector<int> &polygonIndices, float factor, bool usePolygonTopology) {
-
+bool MeshAnalyzer::relax(std::vector<Vertex> &lowPolyVertices, const std::vector<uint32_t> &lowPolyIndices,
+                         const std::vector<int> &polygonIndices, float factor, bool usePolygonTopology) {
     if (lowPolyVertices.empty() || lowPolyIndices.empty()) {
         return false;
     }
     //egy idiateshez több indicates
-    std::unordered_map<uint32_t, std::vector<uint32_t>> neighbors;
+    std::unordered_map<uint32_t, std::vector<uint32_t> > neighbors;
 
     if (usePolygonTopology && !polygonIndices.empty()) {
         std::vector<uint32_t> idxs;
-        for (auto pi : polygonIndices) {
+        for (auto pi: polygonIndices) {
             if (pi != -1) {
                 idxs.push_back(pi);
             } else {
@@ -192,9 +204,9 @@ bool MeshAnalyzer::relax(std::vector<Vertex> &lowPolyVertices, const std::vector
     }
 
     std::vector<Vertex> originalVertices = lowPolyVertices;
-    for (auto &s : neighbors) {
+    for (auto &s: neighbors) {
         glm::vec3 avg = glm::vec3(0.0f);
-        for (auto n : s.second) {
+        for (auto n: s.second) {
             avg += originalVertices[n].pos;
         }
         avg /= static_cast<float>(s.second.size());
@@ -202,5 +214,3 @@ bool MeshAnalyzer::relax(std::vector<Vertex> &lowPolyVertices, const std::vector
     }
     return true;
 }
-
-
