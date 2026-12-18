@@ -24,9 +24,9 @@ ResourceManager::~ResourceManager() {}
  * @param filename A beolvasandó .obj fájl elérési útja.
  * @param vertices A kimeneti tömb, amibe az egyedi, ritkított 3D pontok kerülnek.
  * @param indices A kimeneti tömb, amibe a GPU rajzoláshoz háromszögelt indexek kerülnek.
- * @param idicateschange A kimeneti tömb, amibe az eredeti poligonlapok kerülnek -1 lapelválasztóval.
+ * @param polygonIndices A kimeneti tömb, amibe az eredeti poligonlapok kerülnek -1 lapelválasztóval.
  */
-void ResourceManager::loadModel(const std::string &filename, std::vector<Vertex> &vertices, std::vector<uint32_t> &indices, std::vector<int> &idicateschange) {
+void ResourceManager::loadModel(const std::string &filename, std::vector<Vertex> &vertices, std::vector<uint32_t> &indices, std::vector<int> &polygonIndices) {
 
     // Nyers OBJ adatok tárolói
     tinyobj::attrib_t attrib;               // A térbeli pontok (x,y,z) globális listája
@@ -71,7 +71,7 @@ void ResourceManager::loadModel(const std::string &filename, std::vector<Vertex>
 
             uint32_t idx = uniqueVertices[vertex];
             currentFace.push_back(idx);
-            idicateschange.push_back(idx);
+            polygonIndices.push_back(idx);
             db++;
 
             if (db== shape.mesh.num_face_vertices[i]) {
@@ -83,7 +83,7 @@ void ResourceManager::loadModel(const std::string &filename, std::vector<Vertex>
                 }
 
                 currentFace.clear();
-                idicateschange.push_back(-1);
+                polygonIndices.push_back(-1);
                 db = 0;
                 i++;
 
@@ -102,10 +102,10 @@ void ResourceManager::loadModel(const std::string &filename, std::vector<Vertex>
  * @param filename A cél .obj fájl elérési útja.
  * @param vertices A kiírandó csúcspontok tömbje.
  * @param indices A háromszögelt rajzolási indexek tömbje.
- * @param idicateschange Az eredeti lapokat tartalmazó, -1 elválasztós indexlista.
+ * @param polygonIndices Az eredeti lapokat tartalmazó, -1 elválasztós indexlista.
  * @return Igaz sikeres exportálás esetén, hamis ha a fájl nem nyitható meg írásra.
  */
-bool ResourceManager::exportModell(const std::string &filename, std::vector<Vertex> &vertices, std::vector<uint32_t> &indices, const std::vector<int> &idicateschange) {
+bool ResourceManager::exportModell(const std::string &filename, std::vector<Vertex> &vertices, std::vector<uint32_t> &indices, const std::vector<int> &polygonIndices) {
     std::ofstream outFile(filename);
     if (!outFile.is_open()) {
         return false;
@@ -119,7 +119,7 @@ bool ResourceManager::exportModell(const std::string &filename, std::vector<Vert
 
 
     bool ujLap = true;
-    for (auto it : idicateschange) {
+    for (auto it : polygonIndices) {
         if (it == -1) {
             outFile << "\n";
             ujLap = true;

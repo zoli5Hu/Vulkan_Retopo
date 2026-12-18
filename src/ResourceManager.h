@@ -23,7 +23,7 @@ struct ModelData {
     bool isLoaded = false;                         /**< Igaz, ha a modell hibamentesen betöltődött a videókártyára. */
     bool isVisible = true;                         /**< Igaz, ha a modell látható a jelenetben. */
     bool isWireframe = false;                      /**< Igaz, ha a modell drótvázas (Wireframe) módban jelenik meg. */
-    std::vector<int> idicateschange;               /**< A modell eredeti poligon-topológiája (quadok/n-gonok), -1 lapelválasztóval. */
+    std::vector<int> polygonIndices;               /**< A modell eredeti poligon-topológiája (quadok/n-gonok), -1 lapelválasztóval. */
 };
 
 
@@ -51,19 +51,19 @@ public:
      * @param filename Az OBJ fájl relatív vagy abszolút elérési útja.
      * @param vertices Kimeneti paraméter, amibe a ritkított, egyedi csúcspontok kerülnek.
      * @param indices Kimeneti paraméter, amibe a Vulkan rajzoláshoz háromszögelt indexsorrend kerül.
-     * @param idicateschange Kimeneti paraméter, amibe az eredeti poligonlapok (quad/tri/n-gon) kerülnek -1 elválasztóval.
+     * @param polygonIndices Kimeneti paraméter, amibe az eredeti poligonlapok (quad/tri/n-gon) kerülnek -1 elválasztóval.
      */
-    void loadModel(const std::string &filename, std::vector<Vertex> &vertices, std::vector<uint32_t> &indices,  std::vector<int> &idicateschange);
+    void loadModel(const std::string &filename, std::vector<Vertex> &vertices, std::vector<uint32_t> &indices,  std::vector<int> &polygonIndices);
 
     /**
      * @brief Kiexportálja a módosított csúcspontokat Wavefront OBJ (.obj) formátumba az eredeti poligon-topológia (quad/n-gon) megőrzésével.
      * @param filename A mentendő .obj fájl elérési útja.
      * @param vertices A kiírandó 3D csúcspontok tömbje.
      * @param indices A háromszögelt GPU indexek (kompatibilitási paraméter).
-     * @param idicateschange Az eredeti poligonlapokat leíró, -1 elválasztós indexlista.
+     * @param polygonIndices Az eredeti poligonlapokat leíró, -1 elválasztós indexlista.
      * @return Igaz, ha a fájl megnyitása és kiírása sikeres volt; különben hamis.
      */
-    static bool exportModell(const std::string &filename, std::vector<Vertex> &vertices, std::vector<uint32_t> &indices, const std::vector<int> &idicateschange);
+    static bool exportModell(const std::string &filename, std::vector<Vertex> &vertices, std::vector<uint32_t> &indices, const std::vector<int> &polygonIndices);
 
     /**
      * @brief Létrehoz egy Vertex Buffert a GPU-n, és átmásolja bele a térbeli pontokat a RAM-ból.

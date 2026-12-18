@@ -42,10 +42,7 @@ private:
     /** @brief A párhuzamosan (Double Buffering) feldolgozott képkockák száma a zökkenőmentes megjelenítésért. */
     const int MAX_FRAMES_IN_FLIGHT = 2;
 
-    /** @brief (Opcionális/Korábbi) A nyers betöltött pontok globális listája. */
-    std::vector<Vertex> vertices;
-
-    std::vector<Vertex> OriginalVertices;
+    std::vector<Vertex> OriginalVertices; /**< Az eredeti (módosítás előtti) Low Poly csúcspontok mentése a Reset funkcióhoz. */
 
     /** @brief A memóriába betöltött, rajzolásra kész 3D modellek (High Poly, Low Poly) listája. */
     std::vector<ModelData> loadedModels;
@@ -97,10 +94,6 @@ private:
     /** @brief A Vulkan grafikus futószalagja (Shaderek, bemeneti adatok, raszterizáló). */
     std::unique_ptr<Pipeline> graphicsPipeline;
 
-    // --- (Korábbi verziós) Bufferek ---
-    VkDeviceMemory vertexBufferMemory; ///< Ténylegesen lefoglalt fizikai VRAM a Vertexeknek
-    VkBuffer indexBuffer; ///< Logikai tartály a csúcspontok összekötési sorrendjének (Topológia)
-
     // --- Uniform Buffer (Kamera adatok) hivatkozásai ---
     VkDescriptorSetLayout descriptorSetLayout; ///< A Shader adatbekötési szabványa
     VkDescriptorPool descriptorPool; ///< Előre lefoglalt memóriaterület a Descriptor Set-eknek
@@ -111,9 +104,6 @@ private:
     std::vector<void *> uniformBuffersMapped; ///< CPU által közvetlenül írható memóriatérkép
 
     // --- UI és Modellcsere változói ---
-    char highPolyInput[256] = "modells/kocka.obj"; ///< (Opcionális) ImGui szövegmező puffer
-    char lowPolyInput[256] = "modells/monkey.obj"; ///< (Opcionális) ImGui szövegmező puffer
-
     std::string highPolyName = "Nincs betoltve"; ///< A UI-on megjelenített aktív High Poly fájlnév
     std::string lowPolyName = "Nincs betoltve"; ///< A UI-on megjelenített aktív Low Poly fájlnév
 

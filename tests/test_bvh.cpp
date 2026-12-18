@@ -14,7 +14,7 @@
  * @param node A vizsgált BVH csomópont.
  * @return A csomópont alatti levelekben található csúcspont-indexek száma.
  */
-int countLeafPoints(const BVH::BWHnode& node) {
+int countLeafPoints(const BVH::BVHNode& node) {
     if (node.childrenNodes.empty()) {
         return static_cast<int>(node.pointers.size());
     }
@@ -30,7 +30,7 @@ int countLeafPoints(const BVH::BWHnode& node) {
  */
 TEST(BVHTest, EmptyInputReturnsFalse) {
     std::vector<Vertex> emptyVertices;
-    BVH::BWHnode root;
+    BVH::BVHNode root;
     EXPECT_FALSE(BVH::BuildBVH(emptyVertices, root, 3));
 }
 
@@ -43,7 +43,7 @@ TEST(BVHTest, SmallModelIsSingleLeaf) {
         {glm::vec3( 3.0f, 4.0f,-5.0f), glm::vec3(1.0f)},
         {glm::vec3( 0.0f,-2.0f, 1.0f), glm::vec3(1.0f)}
     };
-    BVH::BWHnode root;
+    BVH::BVHNode root;
     EXPECT_TRUE(BVH::BuildBVH(points, root, 3));
 
     EXPECT_TRUE(root.childrenNodes.empty()); // nincs gyerek
@@ -67,7 +67,7 @@ TEST(BVHTest, CubeSubdividesWithoutLosingPoints) {
         {glm::vec3(-1,-1, 1), {}}, {glm::vec3( 1,-1, 1), {}},
         {glm::vec3(-1, 1, 1), {}}, {glm::vec3( 1, 1, 1), {}}
     };
-    BVH::BWHnode root;
+    BVH::BVHNode root;
     EXPECT_TRUE(BVH::BuildBVH(cubeCorners, root, 2));
 
     EXPECT_EQ(root.childrenNodes.size(), 8); // mind a 8 sarok külön oktánsba került!
@@ -81,7 +81,7 @@ TEST(BVHTest, CubeSubdividesWithoutLosingPoints) {
  */
 TEST(BVHTest, SearchEmptyInputReturnsFalse) {
     std::vector<Vertex> emptyVertices;
-    BVH::BWHnode root;
+    BVH::BVHNode root;
     float dist = 0.0f;
     uint32_t idx = 0;
     Vertex query{glm::vec3(0.0f), glm::vec3(1.0f)};
@@ -101,7 +101,7 @@ TEST(BVHTest, SearchFindsExactCorner) {
         {glm::vec3( 0.0f, 0.0f,-2.0f), {}}  // index 5
     };
 
-    BVH::BWHnode root;
+    BVH::BVHNode root;
     ASSERT_TRUE(BVH::BuildBVH(points, root, 2));
 
     // A (2.0, 0.5, 0.0) ponthoz az 1-es indexű (2, 0, 0) van legközelebb, távolság = 0.5
@@ -126,7 +126,7 @@ TEST(BVHTest, SearchMatchesBruteForceExactly) {
         lowpoly.push_back({glm::vec3(dist(rng), dist(rng), dist(rng)), glm::vec3(1.0f)});
     }
 
-    BVH::BWHnode root;
+    BVH::BVHNode root;
     ASSERT_TRUE(BVH::BuildBVH(lowpoly, root, 3));
 
     std::uniform_real_distribution<float> queryDist(-15.0f, 15.0f);

@@ -17,14 +17,14 @@
 class BVH {
 public:
     /**
-     * @struct BWHnode
+     * @struct BVHNode
      * @brief A térbeli fa egyetlen csomópontját (befoglaló dobozát) leíró struktúra.
      */
-    struct BWHnode {
+    struct BVHNode {
         glm::vec3 minbound;                  /**< A befoglaló doboz minimális (x, y, z) sarokpontja. */
         glm::vec3 maxbound;                  /**< A befoglaló doboz maximális (x, y, z) sarokpontja. */
         std::vector<uint32_t> pointers;      /**< Levél csomópont esetén a dobozba tartozó csúcspontok indexei. */
-        std::vector<BWHnode> childrenNodes;  /**< Belső csomópont esetén a nem üres gyerek-oktánsok listája (max. 8 db). */
+        std::vector<BVHNode> childrenNodes;  /**< Belső csomópont esetén a nem üres gyerek-oktánsok listája (max. 8 db). */
     };
 
     /**
@@ -34,17 +34,17 @@ public:
      * @param leafsize Egy levéldobozban megengedett maximális csúcspontszám (alapértelmezett: 3).
      * @return Igaz, ha a fa sikeresen felépült; hamis üres bemenet esetén.
      */
-    static bool BuildBVH(const std::vector<Vertex> &lowpoly, BWHnode &node, int leafsize = 3);
+    static bool BuildBVH(const std::vector<Vertex> &lowpoly, BVHNode &node, int leafsize = 3);
 
     /**
      * @brief Rekurzívan felépít egy csomópontot: kiszámolja a szoros AABB dobozát, és szükség esetén 8 oktánsra osztja.
      * @param lowpoly Az összes csúcspontot tartalmazó referencia tömb.
-     * @param indicates Az aktuális csomópontba tartozó csúcspontok indexei.
+     * @param indices Az aktuális csomópontba tartozó csúcspontok indexei.
      * @param node Az aktuálisan épített csomópont referenciája.
      * @param leafsize Maximális elemszám egy levél csomópontban.
      * @param depth Hátralévő maximális rekurziós mélység (végtelen rekurzió elleni biztosíték).
      */
-    static void BuildNode(const std::vector<Vertex> &lowpoly, const std::vector<uint32_t> &indicates, BWHnode &node, int leafsize, int depth);
+    static void BuildNode(const std::vector<Vertex> &lowpoly, const std::vector<uint32_t> &indices, BVHNode &node, int leafsize, int depth);
 
     /**
      * @brief Megkeresi a megadott High Poly ponthoz legközelebbi Low Poly csúcspontot a BVH fában ágvágással (pruning).
@@ -56,7 +56,7 @@ public:
      * @param isRoot Igaz a gyökérszintű belépési híváskor (inicializálja outDistance-t és a végén gyököt von).
      * @return Igaz, ha sikerült érvényes legközelebbi pontot találni; hamis üres fa vagy üres pontlista esetén.
      */
-    static bool BVHSearch(const std::vector<Vertex> &lowpoly, const BWHnode &node, const Vertex& highpoly_point, float &outDistance, uint32_t &outIndex, bool isRoot = true);
+    static bool BVHSearch(const std::vector<Vertex> &lowpoly, const BVHNode &node, const Vertex& highpoly_point, float &outDistance, uint32_t &outIndex, bool isRoot = true);
 };
 
 

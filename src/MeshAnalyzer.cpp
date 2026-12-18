@@ -44,7 +44,7 @@ std::unordered_map<Vertex, std::unordered_map<Vertex, float> > MeshAnalyzer::sim
     }
 
     if (useBVH) {
-        BVH::BWHnode root;
+        BVH::BVHNode root;
         BVH::BuildBVH(lowPolyVertices, root, 8);
         for (const auto &highPolyVertex: highPolyVertices) {
             float minDistancec = 0.0f;

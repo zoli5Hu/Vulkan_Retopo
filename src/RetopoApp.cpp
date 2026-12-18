@@ -296,7 +296,7 @@ void RetopoApp::mainLoop() {
             ImGui::Checkbox("Poligon topologia Relax (Quad/N-gon)", &usePolygonRelax);
             if (ImGui::Button("Relax (Simitas)")) {
                 ensureBaseline();
-                MeshAnalyzer::relax(loadedModels[1].vertices, loadedModels[1].indices, loadedModels[1].idicateschange, relaxFactor, usePolygonRelax);
+                MeshAnalyzer::relax(loadedModels[1].vertices, loadedModels[1].indices, loadedModels[1].polygonIndices, relaxFactor, usePolygonRelax);
                 voronoiResult = MeshAnalyzer::simpledistance(loadedModels[0].vertices, loadedModels[1].vertices, sigmaMultiplier, false, &currentStats);
                 hasCurrentStats = true;
                 updateLowPolyBuffer();
@@ -306,7 +306,7 @@ void RetopoApp::mainLoop() {
             if (ImGui::Button("Optimalizalas (Relax + Shrinkwrap)")) {
                 ensureBaseline();
                 for (int i = 0; i < iterations; ++i) {
-                    MeshAnalyzer::relax(loadedModels[1].vertices, loadedModels[1].indices, loadedModels[1].idicateschange, relaxFactor, usePolygonRelax);
+                    MeshAnalyzer::relax(loadedModels[1].vertices, loadedModels[1].indices, loadedModels[1].polygonIndices, relaxFactor, usePolygonRelax);
                     auto dist = MeshAnalyzer::simpledistance(loadedModels[0].vertices, loadedModels[1].vertices, sigmaMultiplier, false);
                     MeshAnalyzer::shrinkwrap(dist, loadedModels[1].vertices);
                 }
@@ -356,7 +356,7 @@ void RetopoApp::mainLoop() {
             NFD::UniquePath outPath;
             nfdfilteritem_t filterItem[1] = {{"OBJ Modellek", "obj"}};
             if (NFD::SaveDialog(outPath, filterItem, 1, nullptr, "retopo_export.obj") == NFD_OKAY) {
-                ResourceManager::exportModell(outPath.get(), loadedModels[1].vertices, loadedModels[1].indices, loadedModels[1].idicateschange);
+                ResourceManager::exportModell(outPath.get(), loadedModels[1].vertices, loadedModels[1].indices, loadedModels[1].polygonIndices);
             }
             openExportDialog = false;
             ImGui::GetIO().MouseDown[0] = false;
@@ -743,7 +743,7 @@ void RetopoApp::loadModelIntoSlot(int slot, const std::string& filepath, std::st
 
         loadedModels[slot].vertices.clear();
         loadedModels[slot].indices.clear();
-        loadedModels[slot].idicateschange.clear();
+        loadedModels[slot].polygonIndices.clear();
         loadedModels[slot].vertexVramBytes = 0;
         loadedModels[slot].indexVramBytes = 0;
         loadedModels[slot].isLoaded = false;
@@ -751,7 +751,7 @@ void RetopoApp::loadModelIntoSlot(int slot, const std::string& filepath, std::st
 
     // 3. Az új modell beolvasása a megtisztított helyre
     try {
-        resourceManager->loadModel(filepath, loadedModels[slot].vertices, loadedModels[slot].indices, loadedModels[slot].idicateschange);
+        resourceManager->loadModel(filepath, loadedModels[slot].vertices, loadedModels[slot].indices, loadedModels[slot].polygonIndices);
 
         // Slot szerinti finom alapszín-megkülönböztetés (High Poly = meleg agyag, Low Poly = hűvös kékesszürke)
         glm::vec3 baseColor = (slot == 0) ? glm::vec3(0.80f, 0.77f, 0.73f) : glm::vec3(0.62f, 0.74f, 0.86f);
@@ -765,7 +765,7 @@ void RetopoApp::loadModelIntoSlot(int slot, const std::string& filepath, std::st
         loadedModels[slot].isLoaded = true;
         if (slot == 1) {
             OriginalVertices = loadedModels[slot].vertices;
-            lowPolyTopology = MeshAnalyzer::analyzeTopology(loadedModels[slot].idicateschange);
+            lowPolyTopology = MeshAnalyzer::analyzeTopology(loadedModels[slot].polygonIndices);
         }
         hasBaselineStats = false;
         hasCurrentStats = false;

@@ -12,21 +12,21 @@
  * @param leafsize Maximális pontszám egy levéldobozban.
  * @return Igaz sikeres építés esetén, hamis üres bemenetnél.
  */
-bool BVH::BuildBVH(const std::vector<Vertex> &lowpoly, BWHnode &node, int leafsize) {
+bool BVH::BuildBVH(const std::vector<Vertex> &lowpoly, BVHNode &node, int leafsize) {
     if (lowpoly.empty()) {
         return false;
     }
     // Előző fa tartalmának ürítése újrafelhasználás esetén
-    node = BWHnode();
+    node = BVHNode();
 
-    std::vector<uint32_t> indicates;
-    indicates.reserve(lowpoly.size());
+    std::vector<uint32_t> indices;
+    indices.reserve(lowpoly.size());
 
     for (uint32_t i = 0; i < lowpoly.size(); ++i) {
-        indicates.push_back(i);
+        indices.push_back(i);
     }
 
-    BuildNode(lowpoly, indicates, node, leafsize, 20);
+    BuildNode(lowpoly, indices, node, leafsize, 20);
     return true;
 };
 
@@ -34,61 +34,61 @@ bool BVH::BuildBVH(const std::vector<Vertex> &lowpoly, BWHnode &node, int leafsi
  * @brief Rekurzívan kiszámítja a csomópont szoros befoglaló dobozát (AABB), majd 8 oktánsra bontja a teret.
  * Az üres oktánsokat eldobja (ritka fa), és megáll, ha a pontszám eléri a leafsize küszöböt vagy a mélységi korlátot.
  * @param lowpoly Az összes csúcspontot tartalmazó referencia tömb.
- * @param indicates Az aktuális csomópontba eső csúcspont-indexek.
+ * @param indices Az aktuális csomópontba eső csúcspont-indexek.
  * @param node A feltöltendő csomópont.
  * @param leafsize Maximális pontszám levélenként.
  * @param depth Hátralévő rekurziós mélység.
  */
-void BVH::BuildNode(const std::vector<Vertex> &lowpoly, const std::vector<uint32_t> &indicates, BWHnode &node, int leafsize, int depth) {
+void BVH::BuildNode(const std::vector<Vertex> &lowpoly, const std::vector<uint32_t> &indices, BVHNode &node, int leafsize, int depth) {
     // 1. Szoros tengelypárhuzamos befoglaló doboz (AABB) meghatározása
-    node.minbound = lowpoly[indicates[0]].pos;
-    node.maxbound = lowpoly[indicates[0]].pos;
+    node.minbound = lowpoly[indices[0]].pos;
+    node.maxbound = lowpoly[indices[0]].pos;
 
-    for (int i = 0; i < indicates.size(); ++i) {
-        node.maxbound = glm::max(node.maxbound, lowpoly[indicates[i]].pos);
-        node.minbound = glm::min(node.minbound, lowpoly[indicates[i]].pos);
+    for (int i = 0; i < indices.size(); ++i) {
+        node.maxbound = glm::max(node.maxbound, lowpoly[indices[i]].pos);
+        node.minbound = glm::min(node.minbound, lowpoly[indices[i]].pos);
     }
 
     // 2. Megállási feltétel: levél létrehozása
-    if (indicates.size() <= leafsize || depth <= 0) {
-        node.pointers = indicates;
+    if (indices.size() <= leafsize || depth <= 0) {
+        node.pointers = indices;
         return;
     }
 
     // 3. Tér felosztása 8 oktánsra a befoglaló doboz középpontja mentén
-    std::vector<uint32_t> childIndicates[8];
+    std::vector<uint32_t> childIndices[8];
 
     glm::vec3 center = (node.minbound + node.maxbound) * 0.5f;
-    for (int i = 0; i < indicates.size(); ++i) {
-        glm::vec3 pos = lowpoly[indicates[i]].pos;
+    for (int i = 0; i < indices.size(); ++i) {
+        glm::vec3 pos = lowpoly[indices[i]].pos;
 
         int childIndex = 0;
         if (pos.x > center.x) childIndex += 1;
         if (pos.y > center.y) childIndex += 2;
         if (pos.z > center.z) childIndex += 4;
 
-        childIndicates[childIndex].push_back(indicates[i]);
+        childIndices[childIndex].push_back(indices[i]);
     }
 
     // 4. Biztonsági fék: ha minden pont ugyanabba az 1 oktánsba esett (pl. egybeeső pontok), levélként zárjuk le
     int nonEmptyCount = 0;
     for (int i = 0; i < 8; ++i) {
-        if (!childIndicates[i].empty()) {
+        if (!childIndices[i].empty()) {
             nonEmptyCount++;
         }
     }
     if (nonEmptyCount <= 1) {
-        node.pointers = indicates;
+        node.pointers = indices;
         return;
     }
 
     // 5. Fa-tisztítás és rekurzió: csak a nem üres oktánsokból építünk gyerek csomópontot
     for (int i = 0; i < 8; ++i) {
-        if (childIndicates[i].empty()) {
+        if (childIndices[i].empty()) {
             continue;
         }
-        BWHnode child;
-        BuildNode(lowpoly, childIndicates[i], child, leafsize, depth - 1);
+        BVHNode child;
+        BuildNode(lowpoly, childIndices[i], child, leafsize, depth - 1);
         node.childrenNodes.push_back(std::move(child));
     }
 };
@@ -105,7 +105,7 @@ void BVH::BuildNode(const std::vector<Vertex> &lowpoly, const std::vector<uint32
  * @param isRoot Igaz külső (gyökérszintű) hívásnál, hamis rekurzív hívásoknál.
  * @return Igaz, ha a keresés talált érvényes csúcspontot; hamis üres adatszerkezet esetén.
  */
-bool BVH::BVHSearch(const std::vector<Vertex> &lowpoly , const BWHnode &node, const Vertex &highpoly_point, float &outDistance , uint32_t &outIndex, bool isRoot) {
+bool BVH::BVHSearch(const std::vector<Vertex> &lowpoly , const BVHNode &node, const Vertex &highpoly_point, float &outDistance , uint32_t &outIndex, bool isRoot) {
     if (isRoot) {
         outDistance = std::numeric_limits<float>::max();
     }
