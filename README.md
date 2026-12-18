@@ -9,9 +9,9 @@ A szoftver egy nagy felbontású referencia (**High Poly**) és egy szerkesztett
 ## 🚀 Fő Funkciók (Áttekintés)
 
 - **Vulkan 3D Renderelő Motor:** Multiplatform (macOS / Windows), Z-Buffer, Solid & Wireframe mód, View-Space Blinn-Phong árnyékolás (`dFdx`/`dFdy` lapnormálokkal), Blender-stílusú Orbit/Pan/Zoom kamera.
-- **Mesh Analízis (`MeshAnalyzer`):** Voronoi-régió alapú 3D súlypont-eltérés, populációs szórás ($\sigma$), $\mu + k\sigma$ kiugrópont-detektálás (lila outlier jelölés), színtérképes hőtérkép, valamint Low Poly topológia-elemzés (Tri / Quad / N-gon eloszlás és `Quad-arany %`).
-- **Saját 8-adoló BVH / Ritka Octree (`BVH`):** Térbeli gyorsítóstruktúra ágvágással (*pruning*) a legközelebbi-pont kereséshez, élő `Simple vs. BVH` futásidő- és gyorsulásméréssel (`0%` pontosságvesztéssel).
-- **Geometriai Optimalizáció:** `Shrinkwrap` felületre igazítás, **háromszögelt és eredeti poligon-topológia (átló nélküli) Laplacian Relaxáció**, egygombos iteratív optimalizálás, színes Előtte/Utána metrika-kiértékelés és `Reset Low Poly`.
+- **Mesh Analízis (`MeshAnalyzer`):** Voronoi-régió alapú 3D súlypont-eltérés, populációs szórás (σ), $\mu + k\sigma$ kiugrópont-detektálás (lila outlier jelölés), színtérképes hőtérkép, valamint Low Poly topológia-elemzés (Tri / Quad / N-gon eloszlás és **Quad-arány %**).
+- **Saját 8-adoló BVH / Ritka Octree (`BVH`):** Térbeli gyorsítóstruktúra ágvágással (*pruning*) a legközelebbi pont kereséséhez, élő `Simple vs. BVH` futásidő- és gyorsulásméréssel (0% pontosságvesztéssel).
+- **Geometriai Optimalizáció:** `Shrinkwrap` felületre igazítás, **háromszögelt és eredeti poligon-topológiás (átló nélküli) Laplacian Relaxáció**, egygombos iteratív optimalizálás, színes Előtte/Utána metrika-kiértékelés és `Reset Low Poly`.
 - **Poligon-/Quad-megőrző OBJ I/O:** Eredeti négyszögek és n-gonok megőrzése saját legyező-háromszögeléssel (*fan triangulation*) a GPU-nak és natív mentési ablakkal (`NFD::SaveDialog`) Blender-kompatibilis exporthoz.
 - **Erőforrás- és Minőségbiztosítás:** Valódi Vulkan fizikai VRAM foglalás mérése (`vkGetBufferMemoryRequirements`), 19/19 automatizált GoogleTest egységteszt, Vulkan Validation Layers és `0 leaks` ellenőrzött memóriabiztonság.
 
@@ -34,7 +34,7 @@ A szoftver egy nagy felbontású referencia (**High Poly**) és egy szerkesztett
 
 #### 4. Swap Chain, Image View-k, Render Pass és Framebufferek
 - Kétlépéses Vulkan lekérdezéssel feltérképezi a megjelenítési formátumokat, preferálva a `MAILBOX` (Triple Buffering) módot, `FIFO` (V-Sync) tartalékkal.
-- Minden Swap Chain képhez létrejön az `VkImageView` és a `VkFramebuffer`, a rajzolási ciklust pedig a `VkRenderPass` szabályozza.
+- Minden Swap Chain képhez létrejön a `VkImageView` és a `VkFramebuffer`, a rajzolási ciklust pedig a `VkRenderPass` szabályozza.
 
 #### 5. Grafikus Futószalag (Graphics Pipeline — Solid & Wireframe) és Shaderek
 - **GLSL és SPIR-V:** A `shaders/shader.vert` és `shaders/shader.frag` forráskódokat a CMake (`CompileShaders` target) automatikusan lefordítja SPIR-V binárisokra (`glslc`).
@@ -47,9 +47,9 @@ A szoftver egy nagy felbontású referencia (**High Poly**) és egy szerkesztett
 - **Uniform Bufferek (UBO) és Deskriptorok:** Per-frame `UniformBufferObject` (Model, View, Projection mátrixok) perzisztens CPU–GPU memórialeképezéssel (`vkMapMemory`).
 
 #### 7. Interaktív Kamera (Orbit / Pan / Zoom), Dear ImGui és Natív Fájlkezelő (NFD)
-- **Blender-stílusú kamera:** Gömbkoordinátás (Yaw, Pitch, Radius) kameravezérlés +/- 89°-os Gimbal Lock védelemmel, `Shift` + egér Pan eltolással és görgős Zoommal.
+- **Blender-stílusú kamera:** Gömbkoordinátás (Yaw, Pitch, Radius) kameravezérlés ±89°-os Gimbal Lock védelemmel, `Shift` + egér Pan eltolással és görgős Zoommal.
 - **Dear ImGui:** Közvetlenül a Vulkan RenderPass végén, saját `VkDescriptorPool`-ból renderelt, hardveresen gyorsított vezérlőfelület.
-- **Native File Dialog (NFD):** Platformfüggetlen natív megnyitó (`NFD::OpenDialog`) és mentő (`NFD::SaveDialog`) ablakok, az ImGui kattintás-beragadást megelőző késleltetett (deferred) megnyitással.
+- **Native File Dialog (NFD):** Platformfüggetlen natív megnyitó (`NFD::OpenDialog`) és mentő (`NFD::SaveDialog`) ablakok, az ImGui kattintás-beragadást megelőző késleltetett (*deferred*) megnyitással.
 
 #### 8. Slot-alapú VRAM Kezelés és Valódi Fizikai VRAM Mérés
 - A motor két független slotot tart fenn (`0 = High Poly`, `1 = Low Poly`). Modellcserekor szigorú sorrendben fut a `vkDeviceWaitIdle` → `vkDestroyBuffer` → `vkFreeMemory` → CPU vektorok ürítése → új allokáció lánc.
@@ -64,15 +64,15 @@ A szoftver egy nagy felbontású referencia (**High Poly**) és egy szerkesztett
 - **Eredeti Topológia Megőrzése (`triangulate = false`):** A `tinyobj::LoadObj` automatikus háromszögelése ki van kapcsolva, így betöltéskor két reprezentáció épül fel párhuzamosan:
   1. **CPU poligonlista (`ModelData::idicateschange`):** az eredeti háromszögek, négyszögek (quadok) és n-gonok csúcsindexei `-1` lapelválasztóval (*Primitive Restart* elv).
   2. **GPU Index Buffer (`ModelData::indices`):** saját **legyező-háromszögeléssel** (*fan triangulation*) előállított háromszögek a Vulkan rendereléshez.
-- **Quad-megőrző Export (`exportModell`):** A `Low Poly` modell optimalizált csúcspontjait az eredeti poligon-topológiával (quadok és n-gonok szétvágása nélkül) menti `.obj` fájlba.
+- **Quad-megőrző Export (`exportModell`):** A **Low Poly** modell optimalizált csúcspontjait az eredeti poligon-topológiával (quadok és n-gonok szétvágása nélkül) menti `.obj` fájlba.
 
 #### 10. Voronoi-alapú Felületi Eltérésmérés és Hőtérkép (`MeshAnalyzer::simpledistance`)
 - Minden High Poly csúcsot a hozzá legközelebbi Low Poly csúcs Voronoi-régiójába sorol, majd kiszámolja a régió 3D súlypontjának (centroidjának) távolságát a Low Poly csúcstól.
-- **Statisztikai kiugrópont-szűrés:** A régiótávolságok átlagából ($\mu$) és szórásából ($\sigma$) képezett $\mu + k\sigma$ (csúszkával állítható) küszöb alapján zöld→piros skálán színezi a normál eltéréseket, a kiugró hibákat (outliereket) pedig **lilával** emeli ki.
+- **Statisztikai kiugrópont-szűrés:** A régiótávolságok átlagából (μ) és szórásából (σ) képezett $\mu + k\sigma$ (csúszkával állítható) küszöb alapján zöld → piros skálán színezi a normál eltéréseket, a kiugró hibákat (outliereket) pedig **lilával** emeli ki.
 - Az üres Voronoi-régióval rendelkező, kiugró tüskékhez külön megkeresi a legközelebbi High Poly pontot, hogy a hőtérkép és a Shrinkwrap is helyesen kezelje őket.
 
 #### 11. Saját 8-adoló BVH / Ritka Octree Gyorsítóstruktúra (`BVH`)
-- A naiv $O(N \cdot M)$ legközelebbi-pont keresés felgyorsítására egy saját, rekurzív **8-adoló térbeli fa** épül a Low Poly csúcspontokra (`BVH::BuildBVH`, `BVH::BuildNode`):
+- A naiv $O(N \cdot M)$ legközelebbi pont keresésének felgyorsítására egy saját, rekurzív **8-adoló térbeli fa** épül a Low Poly csúcspontokra (`BVH::BuildBVH`, `BVH::BuildNode`):
   - Minden csomópont szoros tengelypárhuzamos befoglaló dobozt (AABB: `minbound`, `maxbound`) kap.
   - A középpont mentén 8 oktánsba osztja a pontokat, az üres oktánsokat eldobja (ritka fa), és `<= leafsize` pontszámnál vagy maximális mélységnél (illetve `nonEmptyCount <= 1` esetén) levélként lezárja.
 - **Keresés ágvágással (`BVH::BVHSearch`):** Négyzetes távolsággal dolgozik (csak a gyökérben von `std::sqrt`-ot), a gyerek-dobozokat a ponttól mért távolságuk szerint növekvő sorrendbe rendezi, és azonnal vág (*pruning*), amint egy doboz fala messzebb van az addigi legjobb találatnál.
@@ -108,8 +108,8 @@ A tesztek modulárisan, három fájlban szerveződnek a `VulkanTests` target ala
 Mivel a futtatható állomány a `cmake-build-debug` mappában jön létre, a lefordított shaderek (`shaders/vert.spv`, `shaders/frag.spv`) viszont a projekt gyökérkönyvtárából töltődnek be:
 
 1. Nyisd meg a **Run/Debug Configurations** menüt (*Edit Configurations...*).
-2. Válaszd ki a **Pro** targetet, és állítsd a **Working directory** mezőt a **projekt gyökérkönyvtárára** (ahol a `CMakeLists.txt` és a `shaders/` mappa található).
-3. Az egységtesztek futtatásához válassz a futtató-menüben **`VulkanTests`** profilt (19/19 teszt, GUI ablak nélkül fut le ~10 ms alatt).
+2. Válaszd ki a **`Pro`** targetet, és állítsd a **Working directory** mezőt a **projekt gyökérkönyvtárára** (ahol a `CMakeLists.txt` és a `shaders/` mappa található).
+3. Az egységtesztek futtatásához válaszd a futtató menüben a **`VulkanTests`** profilt (19/19 teszt, GUI ablak nélkül fut le ~10 ms alatt).
 4. Memóriaszivárgás ellenőrzéshez (macOS):
    ```bash
    MallocStackLogging=1 leaks --atExit -- ./cmake-build-debug/Pro
@@ -119,6 +119,7 @@ Mivel a futtatható állomány a `cmake-build-debug` mappában jön létre, a le
 ---
 
 ## 📁 Projekt Struktúra
+
 ```text
 Pro/
  ├── CMakeLists.txt            # Multiplatform build konfiguráció, rögzített FetchContent verziók
