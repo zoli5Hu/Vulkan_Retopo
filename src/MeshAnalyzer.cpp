@@ -158,7 +158,7 @@ std::unordered_map<Vertex, std::unordered_map<Vertex, float> > MeshAnalyzer::sim
  * @param lowPolyVertex A frissítendő Low Poly csúcspont-tömb.
  * @return Igaz sikeres végrehajtásnál, hamis üres bemenet esetén.
  */
-bool MeshAnalyzer::shrinkwrap(std::unordered_map<Vertex, std::unordered_map<Vertex, float> > distances,
+bool MeshAnalyzer::shrinkwrap(std::unordered_map<Vertex, std::unordered_map<Vertex, float> > &distances,
                               std::vector<Vertex> &lowPolyVertex) {
     if (distances.empty() || lowPolyVertex.empty()) {
         return false;

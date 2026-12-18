@@ -71,7 +71,7 @@ public:
      * @param lowPolyVertex A módosítandó Low Poly csúcspontok listája.
      * @return Igaz sikeres végrehajtás esetén, hamis üres bemenetnél.
      */
-    static bool shrinkwrap(std::unordered_map<Vertex, std::unordered_map<Vertex, float>> distances, std::vector<Vertex> &lowPolyVertex);
+    static bool shrinkwrap(std::unordered_map<Vertex, std::unordered_map<Vertex, float>> &distances, std::vector<Vertex> &lowPolyVertex);
 
     /**
      * @brief Laplacian relaxáció (simítás): a csúcspontokat a szomszédaik átlagos pozíciója felé interpolálja.
