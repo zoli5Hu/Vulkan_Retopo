@@ -1,3 +1,9 @@
+/**
+ * @file test_meshanalyzer.cpp
+ * @brief A MeshAnalyzer és ResourceManager modulok (statisztika, BVH ekvivalencia, outlier-szűrés,
+ * Shrinkwrap, Laplacian Relaxáció, topológia-elemzés és quad-megőrző OBJ export) egységtesztjei.
+ */
+
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <fstream>
@@ -8,7 +14,9 @@
 #include "MeshAnalyzer.h"
 #include "ResourceManager.h"
 
-// 1. Teszt: Szórás (sigma) matematikai pontossága
+/**
+ * @brief Ellenőrzi a MeshAnalyzer::sigma populációs szórás képletének matematikai pontosságát.
+ */
 TEST(MeshAnalyzerTest, SigmaCalculationMatchesMath) {
     // Üres tömb -> 0
     EXPECT_FLOAT_EQ(MeshAnalyzer::sigma(0.0f, {}), 0.0f);
@@ -21,7 +29,9 @@ TEST(MeshAnalyzerTest, SigmaCalculationMatchesMath) {
     EXPECT_NEAR(MeshAnalyzer::sigma(5.0f, values), 2.0f, 1e-5f);
 }
 
-// 2. Teszt: BVH vs. Brute-Force (Simple) pontosság-egyezés a teljes simpledistance elemzésen
+/**
+ * @brief Igazolja, hogy a simpledistance teljes futása BVH-val és Brute-Force-szal azonos statisztikát és hőtérképet ad.
+ */
 TEST(MeshAnalyzerTest, SimpleDistanceBVHMatchesBruteForceExactly) {
     std::mt19937 rng(123);
     std::uniform_real_distribution<float> coordDist(-5.0f, 5.0f);
@@ -60,7 +70,9 @@ TEST(MeshAnalyzerTest, SimpleDistanceBVHMatchesBruteForceExactly) {
     }
 }
 
-// 3. Teszt: Kiugró pont (tüske / outlier) felismerése és lila színezése
+/**
+ * @brief Ellenőrzi, hogy a kiugró pont (outlier) felismerésre kerül és lila (1, 0, 1) színt kap a hőtérképen.
+ */
 TEST(MeshAnalyzerTest, OutlierDetectionColorsSpikePurple) {
     std::vector<Vertex> highPoly;
     std::vector<Vertex> lowPoly;
@@ -87,7 +99,9 @@ TEST(MeshAnalyzerTest, OutlierDetectionColorsSpikePurple) {
     EXPECT_FLOAT_EQ(spikeColor.b, 1.0f);
 }
 
-// 4. Teszt: Shrinkwrap behúzza a kiugró tüskét a High Poly felületre
+/**
+ * @brief Validálja, hogy a Shrinkwrap a kiugró tüskét visszahúzza a High Poly felületre és megszünteti az outliert.
+ */
 TEST(MeshAnalyzerTest, ShrinkwrapPullsOutlierOntoHighPoly) {
     std::vector<Vertex> highPoly;
     std::vector<Vertex> lowPoly;
@@ -112,7 +126,9 @@ TEST(MeshAnalyzerTest, ShrinkwrapPullsOutlierOntoHighPoly) {
     EXPECT_EQ(afterStats.outlierCount, 0);
 }
 
-// 5. Teszt: Poligon-topológia (Quad) vs. Háromszögelt Relax különbsége
+/**
+ * @brief Igazolja, hogy az eredeti poligon-topológia alapú Relax elkerüli a háromszögelés fantom-átlójának torzítását.
+ */
 TEST(MeshAnalyzerTest, RelaxPolygonTopologyAvoidsDiagonalBias) {
     // Egy 2x2-es négyzet (quad) 4 sarka:
     //  3(0,2) ---- 2(2,2)
@@ -141,7 +157,9 @@ TEST(MeshAnalyzerTest, RelaxPolygonTopologyAvoidsDiagonalBias) {
     EXPECT_NEAR(quadTri[0].pos.y, 1.5f, 1e-5f);
 }
 
-// 6. Teszt: Poligon-megőrző (Quad + Háromszög vegyes) OBJ export validálása
+/**
+ * @brief Ellenőrzi, hogy a ResourceManager::exportModell megőrzi a vegyes quad és háromszög lapokat az OBJ kimenetben.
+ */
 TEST(ResourceManagerTest, ExportModellPreservesQuadsAndTriangles) {
     std::vector<Vertex> verts = {
         {glm::vec3(0, 0, 0), {}},
@@ -174,7 +192,9 @@ TEST(ResourceManagerTest, ExportModellPreservesQuadsAndTriangles) {
     EXPECT_EQ(faceLines[1], "f 2 5 3");   // Háromszög megőrizve!
 }
 
-// 7. Teszt: Topológiai elemző (Tri/Quad/N-gon darabszám, Quad-arány %, hibás <3 pontos lapok kiszűrése)
+/**
+ * @brief Validálja a topológiai elemzőt vegyes quad/tri/n-gon és degenerált (<3 pontos) elemek esetén.
+ */
 TEST(MeshAnalyzerTest, AnalyzeTopologyCountsFacesAndIgnoresDegenerate) {
     // 2 db quad (4 pont), 1 db háromszög (3 pont), 1 db ötszög (5 pont),
     // + 1 db hibás 2-pontos él (0,1,-1) és 1 db üres -1 elválasztó

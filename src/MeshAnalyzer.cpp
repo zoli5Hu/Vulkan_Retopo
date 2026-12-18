@@ -4,6 +4,12 @@
 #include <limits>
 #include <algorithm>
 
+/**
+ * @brief Kiszámítja egy számsorozat populációs szórását (szigma).
+ * @param avg A számsorozat számtani átlaga.
+ * @param numbers A vizsgált értékek vektora.
+ * @return A kiszámított szórás, üres vektor esetén 0.0f.
+ */
 float MeshAnalyzer::sigma(float avg, const std::vector<float> &numbers) {
     if (numbers.empty()) {
         return 0.0f;
@@ -16,6 +22,18 @@ float MeshAnalyzer::sigma(float avg, const std::vector<float> &numbers) {
     return std::sqrt(varianceSum / numbers.size());
 }
 
+/**
+ * @brief Voronoi-partícionálással meghatározza a High Poly és Low Poly háló közötti felületi eltéréseket.
+ * Opcionálisan BVH gyorsítást használ, kiszámolja a régiók súlypont-eltérését és szórását,
+ * elvégzi a hőtérképes színezést, és kitölti az elemzési statisztikát.
+ * @param highPolyVertices A High Poly referencia csúcspontok.
+ * @param lowPolyVertices A Low Poly csúcspontok (színezés esetén módosulnak).
+ * @param sigmaMultiplier Kiugrópont-küszöb (avg + sigmaMultiplier * sigma).
+ * @param colorizeOn Ha igaz, frissíti a Low Poly csúcsok hőtérkép-színeit.
+ * @param stats Opcionális statisztikai kimeneti struktúra mutatója.
+ * @param useBVH Ha igaz, BVH/Octree gyorsítással keres; különben Brute-Force ciklussal.
+ * @return Voronoi-térkép a Low Poly és hozzárendelt High Poly csúcspontokkal.
+ */
 std::unordered_map<Vertex, std::unordered_map<Vertex, float> > MeshAnalyzer::simpledistance(
     const std::vector<Vertex> &highPolyVertices, std::vector<Vertex> &lowPolyVertices, float sigmaMultiplier,
     bool colorizeOn, AnalysisStats *stats, bool useBVH) {
@@ -134,7 +152,12 @@ std::unordered_map<Vertex, std::unordered_map<Vertex, float> > MeshAnalyzer::sim
     return result;
 }
 
-// low vertex , high vertex , lowvertex távolság hightól
+/**
+ * @brief Shrinkwrap korrekció: minden Voronoi-térképben lévő Low Poly csúcsot a legközelebbi High Poly pontra mozgat.
+ * @param distances A Voronoi-térkép (Low Poly csúcs -> hozzá tartozó High Poly csúcsok és távolságaik).
+ * @param lowPolyVertex A frissítendő Low Poly csúcspont-tömb.
+ * @return Igaz sikeres végrehajtásnál, hamis üres bemenet esetén.
+ */
 bool MeshAnalyzer::shrinkwrap(std::unordered_map<Vertex, std::unordered_map<Vertex, float> > distances,
                               std::vector<Vertex> &lowPolyVertex) {
     if (distances.empty() || lowPolyVertex.empty()) {
@@ -157,12 +180,23 @@ bool MeshAnalyzer::shrinkwrap(std::unordered_map<Vertex, std::unordered_map<Vert
     return true;
 };
 
+/**
+ * @brief Laplacian relaxáció (simítás) végrehajtása a Low Poly csúcspontokon.
+ * Felépíti a szomszédsági gráfot (eredeti poligon-élek vagy háromszögelt élek alapján), majd
+ * minden csúcsot a szomszédai súlypontja felé mozgatja a megadott factor arányában.
+ * @param lowPolyVertices A simítandó Low Poly csúcspontok listája.
+ * @param lowPolyIndices Háromszögelt indexlista (fallback vagy összehasonlító módhoz).
+ * @param polygonIndices Eredeti poligon-topológia (-1 elválasztóval).
+ * @param factor Interpolációs erősség [0.0..1.0].
+ * @param usePolygonTopology Igaz esetén az eredeti poligon-élek mentén (átlók nélkül) gyűjti a szomszédokat.
+ * @return Igaz sikeres simítás esetén, hamis üres bemenetnél.
+ */
 bool MeshAnalyzer::relax(std::vector<Vertex> &lowPolyVertices, const std::vector<uint32_t> &lowPolyIndices,
                          const std::vector<int> &polygonIndices, float factor, bool usePolygonTopology) {
     if (lowPolyVertices.empty() || lowPolyIndices.empty()) {
         return false;
     }
-    //egy idiateshez több indicates
+    // Szomszédsági lista felépítése: csúcsindex -> éllel összekötött szomszédos csúcsindexek
     std::unordered_map<uint32_t, std::vector<uint32_t> > neighbors;
 
     if (usePolygonTopology && !polygonIndices.empty()) {
@@ -215,6 +249,12 @@ bool MeshAnalyzer::relax(std::vector<Vertex> &lowPolyVertices, const std::vector
     return true;
 }
 
+/**
+ * @brief Megszámolja a lapok oldalszám szerinti eloszlását (Tri, Quad, N-gon) és kiszámítja a Quad-arányt.
+ * A 3 csúcsnál kevesebb elemet tartalmazó (degenerált/üres) bejegyzéseket figyelmen kívül hagyja.
+ * @param polygonIndices Az eredeti poligon-topológia (-1 elválasztóval).
+ * @return A kiszámított TopologyStats összefoglaló.
+ */
 MeshAnalyzer::TopologyStats MeshAnalyzer::analyzeTopology(const std::vector<int> &polygonIndices) {
     TopologyStats stats{};
     int currentFaceVertices = 0;

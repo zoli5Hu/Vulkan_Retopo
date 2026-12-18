@@ -22,9 +22,8 @@ struct ModelData {
     VkDeviceSize indexVramBytes = 0;               /**< A Vulkan driver által ténylegesen lefoglalt Index Buffer VRAM méret (bájt). */
     bool isLoaded = false;                         /**< Igaz, ha a modell hibamentesen betöltődött a videókártyára. */
     bool isVisible = true;                         /**< Igaz, ha a modell látható a jelenetben. */
-    bool isWireframe = false;
-    std::vector<int> idicateschange;
-
+    bool isWireframe = false;                      /**< Igaz, ha a modell drótvázas (Wireframe) módban jelenik meg. */
+    std::vector<int> idicateschange;               /**< A modell eredeti poligon-topológiája (quadok/n-gonok), -1 lapelválasztóval. */
 };
 
 
@@ -47,14 +46,23 @@ public:
 
 
     /**
-     * @brief Nyers 3D modell adatokat (.obj) tölt be a fájlrendszerből a RAM-ba, duplikáció-szűréssel.
+     * @brief Nyers 3D modell adatokat (.obj) tölt be a fájlrendszerből a RAM-ba duplikáció-szűréssel,
+     * miközben megőrzi az eredeti poligon-topológiát és legyező-háromszögeléssel elkészíti a GPU indexbuffert.
      * @param filename Az OBJ fájl relatív vagy abszolút elérési útja.
      * @param vertices Kimeneti paraméter, amibe a ritkított, egyedi csúcspontok kerülnek.
-     * @param indices Kimeneti paraméter, amibe a topológiát leíró indexsorrend kerül.
-     * @param idicateschange Kimeneti paraméter, amibe a változásokat leíró indexek kerülnek.
+     * @param indices Kimeneti paraméter, amibe a Vulkan rajzoláshoz háromszögelt indexsorrend kerül.
+     * @param idicateschange Kimeneti paraméter, amibe az eredeti poligonlapok (quad/tri/n-gon) kerülnek -1 elválasztóval.
      */
     void loadModel(const std::string &filename, std::vector<Vertex> &vertices, std::vector<uint32_t> &indices,  std::vector<int> &idicateschange);
 
+    /**
+     * @brief Kiexportálja a módosított csúcspontokat Wavefront OBJ (.obj) formátumba az eredeti poligon-topológia (quad/n-gon) megőrzésével.
+     * @param filename A mentendő .obj fájl elérési útja.
+     * @param vertices A kiírandó 3D csúcspontok tömbje.
+     * @param indices A háromszögelt GPU indexek (kompatibilitási paraméter).
+     * @param idicateschange Az eredeti poligonlapokat leíró, -1 elválasztós indexlista.
+     * @return Igaz, ha a fájl megnyitása és kiírása sikeres volt; különben hamis.
+     */
     static bool exportModell(const std::string &filename, std::vector<Vertex> &vertices, std::vector<uint32_t> &indices, const std::vector<int> &idicateschange);
 
     /**
@@ -62,6 +70,7 @@ public:
      * @param vertexBuffer Hivatkozás a létrehozandó tárolóra (Handle).
      * @param vertexBufferMemory Hivatkozás a dedikált fizikai VRAM memóriára.
      * @param vertices A másolandó (forrás) adatokat tartalmazó C++ tömb.
+     * @return A Vulkan driver által ténylegesen lefoglalt fizikai VRAM mérete bájtban (memRequirements.size).
      */
     VkDeviceSize createVertexBuffer(VkBuffer &vertexBuffer, VkDeviceMemory &vertexBufferMemory,
                                     const std::vector<Vertex> &vertices);
@@ -71,6 +80,7 @@ public:
      * @param indexBuffer Hivatkozás a létrehozandó tárolóra (Handle).
      * @param indexBufferMemory Hivatkozás a dedikált fizikai VRAM memóriára.
      * @param indices A másolandó (forrás) adatokat tartalmazó C++ tömb.
+     * @return A Vulkan driver által ténylegesen lefoglalt fizikai VRAM mérete bájtban (memRequirements.size).
      */
     VkDeviceSize createIndexBuffer(VkBuffer &indexBuffer, VkDeviceMemory &indexBufferMemory,
                                    const std::vector<uint32_t> &indices);

@@ -5,12 +5,18 @@
 #include <cmath>
 #include <limits>
 
-//az a feladata hogy elindítsa rekurziót és átadja az indacates tömböt
+/**
+ * @brief Előkészíti az indexlistát és elindítja a BVH/Octree fa rekurzív felépítését.
+ * @param lowpoly A Low Poly csúcspontok listája.
+ * @param node Kimeneti gyökércsomópont.
+ * @param leafsize Maximális pontszám egy levéldobozban.
+ * @return Igaz sikeres építés esetén, hamis üres bemenetnél.
+ */
 bool BVH::BuildBVH(const std::vector<Vertex> &lowpoly, BWHnode &node, int leafsize) {
     if (lowpoly.empty()) {
         return false;
     }
-    //ha lenne benne vlamai ürítás
+    // Előző fa tartalmának ürítése újrafelhasználás esetén
     node = BWHnode();
 
     std::vector<uint32_t> indicates;
@@ -24,8 +30,17 @@ bool BVH::BuildBVH(const std::vector<Vertex> &lowpoly, BWHnode &node, int leafsi
     return true;
 };
 
+/**
+ * @brief Rekurzívan kiszámítja a csomópont szoros befoglaló dobozát (AABB), majd 8 oktánsra bontja a teret.
+ * Az üres oktánsokat eldobja (ritka fa), és megáll, ha a pontszám eléri a leafsize küszöböt vagy a mélységi korlátot.
+ * @param lowpoly Az összes csúcspontot tartalmazó referencia tömb.
+ * @param indicates Az aktuális csomópontba eső csúcspont-indexek.
+ * @param node A feltöltendő csomópont.
+ * @param leafsize Maximális pontszám levélenként.
+ * @param depth Hátralévő rekurziós mélység.
+ */
 void BVH::BuildNode(const std::vector<Vertex> &lowpoly, const std::vector<uint32_t> &indicates, BWHnode &node, int leafsize, int depth) {
-    //körülhatároló doboz meghatározása
+    // 1. Szoros tengelypárhuzamos befoglaló doboz (AABB) meghatározása
     node.minbound = lowpoly[indicates[0]].pos;
     node.maxbound = lowpoly[indicates[0]].pos;
 
@@ -34,11 +49,13 @@ void BVH::BuildNode(const std::vector<Vertex> &lowpoly, const std::vector<uint32
         node.minbound = glm::min(node.minbound, lowpoly[indicates[i]].pos);
     }
 
+    // 2. Megállási feltétel: levél létrehozása
     if (indicates.size() <= leafsize || depth <= 0) {
         node.pointers = indicates;
         return;
     }
-    //8 adolás
+
+    // 3. Tér felosztása 8 oktánsra a befoglaló doboz középpontja mentén
     std::vector<uint32_t> childIndicates[8];
 
     glm::vec3 center = (node.minbound + node.maxbound) * 0.5f;
@@ -53,11 +70,7 @@ void BVH::BuildNode(const std::vector<Vertex> &lowpoly, const std::vector<uint32
         childIndicates[childIndex].push_back(indicates[i]);
     }
 
-
-
-
-
-    // Biztonsági fék: ha valamiért minden pont 1 kosárba esett, legyen levél
+    // 4. Biztonsági fék: ha minden pont ugyanabba az 1 oktánsba esett (pl. egybeeső pontok), levélként zárjuk le
     int nonEmptyCount = 0;
     for (int i = 0; i < 8; ++i) {
         if (!childIndicates[i].empty()) {
@@ -69,7 +82,7 @@ void BVH::BuildNode(const std::vector<Vertex> &lowpoly, const std::vector<uint32
         return;
     }
 
-    // Fa-tisztítás + rekurzió: csak a nem üres kosarakból építünk gyereket!
+    // 5. Fa-tisztítás és rekurzió: csak a nem üres oktánsokból építünk gyerek csomópontot
     for (int i = 0; i < 8; ++i) {
         if (childIndicates[i].empty()) {
             continue;
@@ -78,21 +91,32 @@ void BVH::BuildNode(const std::vector<Vertex> &lowpoly, const std::vector<uint32
         BuildNode(lowpoly, childIndicates[i], child, leafsize, depth - 1);
         node.childrenNodes.push_back(std::move(child));
     }
-
 };
 
+/**
+ * @brief Rekurzív legközelebbi-pont keresés a BVH/Octree fában négyzetes távolsággal és ágvágással (pruning).
+ * A gyökérhíváskor inicializálja a távolságot és visszatérés előtt von négyzetgyököt, így a belső
+ * lépésekben elkerüli a költséges sqrt műveleteket.
+ * @param lowpoly A Low Poly csúcspontok listája.
+ * @param node Az aktuálisan vizsgált csomópont.
+ * @param highpoly_point A keresett 3D pont.
+ * @param outDistance Kimeneti legkisebb távolság (belső hívások során négyzetes távolság).
+ * @param outIndex Kimeneti legközelebbi csúcspont-index.
+ * @param isRoot Igaz külső (gyökérszintű) hívásnál, hamis rekurzív hívásoknál.
+ * @return Igaz, ha a keresés talált érvényes csúcspontot; hamis üres adatszerkezet esetén.
+ */
 bool BVH::BVHSearch(const std::vector<Vertex> &lowpoly , const BWHnode &node, const Vertex &highpoly_point, float &outDistance , uint32_t &outIndex, bool isRoot) {
     if (isRoot) {
         outDistance = std::numeric_limits<float>::max();
     }
-    //nem üres
+    // Üres pontlista vagy üres csomópont ellenőrzése
     if (lowpoly.empty() || (node.childrenNodes.empty() && node.pointers.empty())) {
         return false;
     }
 
+    // Levél csomópont: a benne lévő csúcspontok közvetlen távolságvizsgálata
     if (!node.pointers.empty()) {
         for (int i = 0; i < node.pointers.size(); ++i) {
-            //kiszámolom a távolságot a highpoly pont és a lowpoly pont között és beíro ma ciklus végén a legjobbat
             glm::vec3 diff = highpoly_point.pos - lowpoly[node.pointers[i]].pos;
             float dist = glm::dot(diff, diff);
             if (dist < outDistance) {
@@ -106,10 +130,7 @@ bool BVH::BVHSearch(const std::vector<Vertex> &lowpoly , const BWHnode &node, co
         return true;
     }
 
-
-    //megnézzük a gyerekek boundja mennyire közel van a highpoly ponthoz és kiválasztjuk a legközelebbit
-
-    // 1. CIKLUS: Csak lemérjük mindegyik gyerek-doboz távolságát, majd sorba rendezzük őket
+    // 1. lépés: Gyerek-dobozok négyzetes távolságának mérése és növekvő sorba rendezése
     std::array<std::pair<float, int>, 8> childOrder;
     int count = static_cast<int>(node.childrenNodes.size());
 
@@ -121,15 +142,15 @@ bool BVH::BVHSearch(const std::vector<Vertex> &lowpoly , const BWHnode &node, co
         glm::vec3 diff = highpoly_point.pos - closest;
         float boxDistSq = glm::dot(diff, diff);
 
-        childOrder[i] = {boxDistSq, i}; // {doboz távolsága, hányadik gyerek}
+        childOrder[i] = {boxDistSq, i}; // {doboz négyzetes távolsága, gyerek indexe}
     }
 
-    std::sort(childOrder.begin(), childOrder.begin() + count); // legközelebbi doboz kerül előre!
+    std::sort(childOrder.begin(), childOrder.begin() + count); // Legközelebbi doboz kerül előre
 
-    // 2. CIKLUS: Végigmegyünk a sorba rendezett gyerekeken (FIGYELEM: nincs előtte "return"!)
+    // 2. lépés: Bejárás sorrendben; amint egy doboz fala messzebb van az eddigi legjobb találatnál, vágunk
     for (int i = 0; i < count; ++i) {
         if (childOrder[i].first >= outDistance) {
-            break; // Ha az eddigi legjobb pontunk közelebb van, mint ez a doboz -> VÁGÁS!
+            break; // Ágvágás (pruning): a további dobozok még távolabb vannak
         }
         BVHSearch(lowpoly, node.childrenNodes[childOrder[i].second], highpoly_point, outDistance, outIndex, false);
     }
@@ -137,9 +158,5 @@ bool BVH::BVHSearch(const std::vector<Vertex> &lowpoly , const BWHnode &node, co
         outDistance = std::sqrt(outDistance);
     }
     return true;
-
-
-
-
 };
 

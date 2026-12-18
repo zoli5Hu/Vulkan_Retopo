@@ -1,8 +1,19 @@
+/**
+ * @file test_bvh.cpp
+ * @brief A 8-adoló BVH / Ritka Octree térbeli gyorsítóstruktúra automatizált GoogleTest egységtesztjei.
+ * Ellenőrzi a faépítés peremfeltételeit, a pontvesztés-mentes 8-felé osztást, valamint a keresés
+ * 100%-os ekvivalenciáját a Brute-Force referenciával.
+ */
+
 #include <random>
 #include <gtest/gtest.h>
 #include "BVH.h"
 
-// Segédfüggvény a 3. teszthez: összeszámolja, hány pont van összesen a levelekben
+/**
+ * @brief Rekurzív segédfüggvény, amely összeszámolja a fa leveleiben tárolt összes csúcspont-indexet.
+ * @param node A vizsgált BVH csomópont.
+ * @return A csomópont alatti levelekben található csúcspont-indexek száma.
+ */
 int countLeafPoints(const BVH::BWHnode& node) {
     if (node.childrenNodes.empty()) {
         return static_cast<int>(node.pointers.size());
@@ -14,14 +25,18 @@ int countLeafPoints(const BVH::BWHnode& node) {
     return total;
 }
 
-// 1. Teszt: Üres bemenetre false-t ad, nem omlik össze
+/**
+ * @brief Ellenőrzi, hogy üres pontlistára a BuildBVH biztonságosan false-szal tér vissza.
+ */
 TEST(BVHTest, EmptyInputReturnsFalse) {
     std::vector<Vertex> emptyVertices;
     BVH::BWHnode root;
     EXPECT_FALSE(BVH::BuildBVH(emptyVertices, root, 3));
 }
 
-// 2. Teszt: 3 pont (<= leafsize) -> 1 db levél, pontos min/max doboz
+/**
+ * @brief Ellenőrzi, hogy leafsize-nál nem nagyobb pontszámnál egyetlen levél jön létre pontos AABB határokkal.
+ */
 TEST(BVHTest, SmallModelIsSingleLeaf) {
     std::vector<Vertex> points = {
         {glm::vec3(-1.0f, 0.0f, 2.0f), glm::vec3(1.0f)},
@@ -42,7 +57,9 @@ TEST(BVHTest, SmallModelIsSingleLeaf) {
     EXPECT_FLOAT_EQ(root.maxbound.z,  2.0f);
 }
 
-// 3. Teszt: Kocka 8 sarka (leafsize = 2) -> tényleg 8 gyerekre bontja, 1 pont sem vész el!
+/**
+ * @brief Ellenőrzi, hogy egy kocka 8 sarka 8 külön gyerek-oktánsba oszlik fel pontvesztés nélkül.
+ */
 TEST(BVHTest, CubeSubdividesWithoutLosingPoints) {
     std::vector<Vertex> cubeCorners = {
         {glm::vec3(-1,-1,-1), {}}, {glm::vec3( 1,-1,-1), {}},
@@ -59,7 +76,9 @@ TEST(BVHTest, CubeSubdividesWithoutLosingPoints) {
 }
 
 
-// 4. Teszt: Üres fán a keresés is false-t ad, nem omlik össze
+/**
+ * @brief Ellenőrzi, hogy üres fa és pontlista esetén a BVHSearch biztonságosan false-t ad vissza.
+ */
 TEST(BVHTest, SearchEmptyInputReturnsFalse) {
     std::vector<Vertex> emptyVertices;
     BVH::BWHnode root;
@@ -69,7 +88,9 @@ TEST(BVHTest, SearchEmptyInputReturnsFalse) {
     EXPECT_FALSE(BVH::BVHSearch(emptyVertices, root, query, dist, idx));
 }
 
-// 5. Teszt: Kézzel ellenőrzött keresés (pontos index és távolság)
+/**
+ * @brief Kézzel ellenőrzött geometriai elrendezésen validálja a pontos indexet és euklideszi távolságot.
+ */
 TEST(BVHTest, SearchFindsExactCorner) {
     std::vector<Vertex> points = {
         {glm::vec3(-2.0f, 0.0f, 0.0f), {}}, // index 0
@@ -93,7 +114,9 @@ TEST(BVHTest, SearchFindsExactCorner) {
     EXPECT_NEAR(dist, 0.5f, 1e-5f);
 }
 
-// 6. Teszt: 200 véletlen ponton 100%-ban egyezik a Brute-Force eredményével!
+/**
+ * @brief 200 véletlen Low Poly ponton és 200 lekérdezési ponton igazolja a BVH és Brute-Force keresés egyezését.
+ */
 TEST(BVHTest, SearchMatchesBruteForceExactly) {
     std::mt19937 rng(42);
     std::uniform_real_distribution<float> dist(-10.0f, 10.0f);

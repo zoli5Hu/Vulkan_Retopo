@@ -19,13 +19,12 @@ ResourceManager::ResourceManager(VkDevice device, VkPhysicalDevice physicalDevic
 ResourceManager::~ResourceManager() {}
 
 /**
- * @brief Betölt egy 3D modellt (.obj) a fájlrendszerből, és kinyeri belőle a geometriát.
- * A memóriahatékonyság maximalizálása érdekében a rendszer a beolvasás során Hash-map
- * segítségével kiszűri a térben egybeeső, duplikált csúcspontokat (Vertexeket).
- * * @param filename A beolvasandó .obj fájl elérési útja.
+ * @brief Betölt egy 3D modellt (.obj) a fájlrendszerből, kiszűri a duplikált csúcspontokat,
+ * megőrzi az eredeti poligon-topológiát (quad/n-gon) és legyező-háromszögeléssel elkészíti a GPU indexbuffert.
+ * @param filename A beolvasandó .obj fájl elérési útja.
  * @param vertices A kimeneti tömb, amibe az egyedi, ritkított 3D pontok kerülnek.
- * @param indices A kimeneti tömb, amibe a rajzolási topológia (háromszögek indexei) kerül.
- * @param idicateschange A kimeneti tömb, amibe a változásokat leíró indexek kerülnek.
+ * @param indices A kimeneti tömb, amibe a GPU rajzoláshoz háromszögelt indexek kerülnek.
+ * @param idicateschange A kimeneti tömb, amibe az eredeti poligonlapok kerülnek -1 lapelválasztóval.
  */
 void ResourceManager::loadModel(const std::string &filename, std::vector<Vertex> &vertices, std::vector<uint32_t> &indices, std::vector<int> &idicateschange) {
 
@@ -98,6 +97,14 @@ void ResourceManager::loadModel(const std::string &filename, std::vector<Vertex>
     std::cout << "Modell betoltve: " << vertices.size() << " egyedi pont, " << indices.size() << " rajzolasi index." << std::endl;
 }
 
+/**
+ * @brief Kiexportálja a 3D modellt Wavefront OBJ formátumba, megőrizve az eredeti poligon-topológiát (quadokat és n-gonokat).
+ * @param filename A cél .obj fájl elérési útja.
+ * @param vertices A kiírandó csúcspontok tömbje.
+ * @param indices A háromszögelt rajzolási indexek tömbje.
+ * @param idicateschange Az eredeti lapokat tartalmazó, -1 elválasztós indexlista.
+ * @return Igaz sikeres exportálás esetén, hamis ha a fájl nem nyitható meg írásra.
+ */
 bool ResourceManager::exportModell(const std::string &filename, std::vector<Vertex> &vertices, std::vector<uint32_t> &indices, const std::vector<int> &idicateschange) {
     std::ofstream outFile(filename);
     if (!outFile.is_open()) {
@@ -133,9 +140,10 @@ bool ResourceManager::exportModell(const std::string &filename, std::vector<Vert
 /**
  * @brief Létrehoz egy Vertex Buffert a videókártya memóriájában (VRAM), és átmásolja bele a pontokat.
  * A folyamat 5 lépésből áll: Logikai foglalás -> Memóriaigény lekérdezése -> Fizikai allokáció -> Összekötés -> Adatmásolás.
- * * @param vertexBuffer Referencia a létrehozandó Vulkan puffer objektumra.
+ * @param vertexBuffer Referencia a létrehozandó Vulkan puffer objektumra.
  * @param vertexBufferMemory Referencia a puffer mögötti dedikált GPU memóriára.
  * @param vertices A C++ által (CPU memóriában) tárolt térbeli pontok listája.
+ * @return A Vulkan driver által ténylegesen lefoglalt fizikai VRAM méret bájtban.
  */
 VkDeviceSize ResourceManager::createVertexBuffer(VkBuffer &vertexBuffer, VkDeviceMemory &vertexBufferMemory, const std::vector<Vertex> &vertices) {
     VkDeviceSize bufferSize = sizeof(vertices[0]) * vertices.size();
@@ -182,6 +190,10 @@ VkDeviceSize ResourceManager::createVertexBuffer(VkBuffer &vertexBuffer, VkDevic
  * @brief Létrehoz egy Index Buffert a GPU-n.
  * Az Index Buffer tárolja a rajzolási sorrendet (sorszámokat), amelyek a deduplikált Vertex Buffer pontjaira mutatnak.
  * Ennek használatával drasztikusan csökkenthető a VRAM sávszélesség-igénye geometriai renderelésnél.
+ * @param indexBuffer Referencia a létrehozandó Vulkan index puffer objektumra.
+ * @param indexBufferMemory Referencia a puffer mögötti dedikált GPU memóriára.
+ * @param indices A háromszögelt rajzolási indexek tömbje.
+ * @return A Vulkan driver által ténylegesen lefoglalt fizikai VRAM méret bájtban.
  */
 VkDeviceSize ResourceManager::createIndexBuffer(VkBuffer &indexBuffer, VkDeviceMemory &indexBufferMemory, const std::vector<uint32_t> &indices) {
     VkDeviceSize bufferSize = sizeof(indices[0]) * indices.size();
