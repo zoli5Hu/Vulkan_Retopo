@@ -1,4 +1,5 @@
 #include "RetopoApp.h"
+#include <algorithm>
 #include <iostream>
 #include <stdexcept>
 #include <chrono>
@@ -555,10 +556,10 @@ void RetopoApp::updateUniformBuffer(uint32_t currentFrame) {
     glm::vec3 cameraPos = glm::vec3(camX, camY, camZ);
     ubo.view = glm::lookAt(cameraPos, cameraTarget, glm::vec3(0.0f, 0.0f, 1.0f));
 
-    // 3. Projection Mátrix: Perspektivikus torzítás beállítása (45 fokos látószög)
+    // 3. Projection Mátrix: Perspektivikus torzítás beállítása (45 fokos látószög, nagy modellekhez tág vágósíkokkal)
     ubo.proj = glm::perspective(glm::radians(45.0f),
                                 vulkanContext->swapChainExtent.width / (float) vulkanContext->swapChainExtent.height,
-                                0.1f, 10.0f);
+                                0.05f, 1000.0f);
 
     // A Vulkan koordinátarendszere fordított az OpenGL-hez képest, így az Y tengelyt invertáljuk
     ubo.proj[1][1] *= -1;
@@ -651,10 +652,11 @@ void RetopoApp::onScroll(double yoffset) {
     ImGuiIO& io = ImGui::GetIO();
     if (io.WantCaptureMouse) return;
 
-    cameraRadius -= static_cast<float>(yoffset) * 0.5f;
+    float zoomStep = std::max(0.1f, cameraRadius * 0.12f);
+    cameraRadius -= static_cast<float>(yoffset) * zoomStep;
 
-    if (cameraRadius < 0.5f) cameraRadius = 0.5f;
-    if (cameraRadius > 20.0f) cameraRadius = 20.0f;
+    if (cameraRadius < 0.1f) cameraRadius = 0.1f;
+    if (cameraRadius > 500.0f) cameraRadius = 500.0f;
 }
 
 /**

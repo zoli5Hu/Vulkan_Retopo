@@ -150,7 +150,23 @@ target_include_directories(VulkanTests PRIVATE
 )
 
 # ==========================================
-# 5. KÖNYVTÁRAK ÖSSZELINKELÉSE
+# 5. AUTOMATIZÁLT BENCHMARK FUTTATÓ (BenchmarkRunner)
+# ==========================================
+add_executable(BenchmarkRunner
+        tests/benchmark.cpp
+        src/ResourceManager.cpp
+        src/VulkanUtils.cpp
+        src/MeshAnalyzer.cpp
+        src/BVH.cpp
+)
+
+target_include_directories(BenchmarkRunner PRIVATE
+        src
+        ${Vulkan_INCLUDE_DIRS}
+)
+
+# ==========================================
+# 6. KÖNYVTÁRAK ÖSSZELINKELÉSE
 # ==========================================
 if(TARGET glfw)
     target_link_libraries(Pro ${Vulkan_LIBRARIES} glfw glm tinyobjloader nfd)
@@ -159,3 +175,4 @@ else()
     target_link_libraries(Pro ${Vulkan_LIBRARIES} glfw3 glm tinyobjloader nfd)
     target_link_libraries(VulkanTests gtest_main ${Vulkan_LIBRARIES} glfw3 glm tinyobjloader nfd)
 endif()
+target_link_libraries(BenchmarkRunner ${Vulkan_LIBRARIES} glm tinyobjloader)

@@ -1,0 +1,9 @@
+Modell,RelaxMod,Atlag,Atlag_Diff_Pct,Szoras,Szoras_Diff_Pct,MaxHiba,MaxHiba_Diff_Pct,Outlier_db,Outlier_Diff_db
+error_object,Poligon Relax BE (5x),0.2766,41,0.09349,23,1.014,-20,36,-225
+error_object,Haromszogelt Relax (5x),0.2852,46,0.08973,18,0.9973,-21,36,-225
+eva,Poligon Relax BE (5x),0.01081,1.6,0.008834,-32,8.083,-0.6,19,-28
+eva,Haromszogelt Relax (5x),0.01184,11,0.00861,-34,8.073,-0.72,33,-14
+fox,Poligon Relax BE (5x),0.0218,39,0.01685,31,0.1071,8.5,19,-7
+fox,Haromszogelt Relax (5x),0.02544,62,0.01973,53,0.1317,34,29,3
+monkey,Poligon Relax BE (5x),0.01985,7.3,0.01431,26,0.09086,66,8,3
+monkey,Haromszogelt Relax (5x),0.02301,24,0.01725,52,0.1077,97,9,4
