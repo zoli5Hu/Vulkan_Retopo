@@ -62,7 +62,7 @@ A szoftver egy nagy felbontású referencia (**High Poly**) és egy szerkesztett
 #### 9. Poligon-megőrző OBJ Betöltés, Saját Háromszögelés és Export (`ResourceManager`)
 - **Deduplikáció:** A `std::hash<Vertex>` és `std::unordered_map` kiszűri az ismétlődő csúcspontokat a VRAM csökkentése érdekében.
 - **Eredeti Topológia Megőrzése (`triangulate = false`):** A `tinyobj::LoadObj` automatikus háromszögelése ki van kapcsolva, így betöltéskor két reprezentáció épül fel párhuzamosan:
-  1. **CPU poligonlista (`ModelData::idicateschange`):** az eredeti háromszögek, négyszögek (quadok) és n-gonok csúcsindexei `-1` lapelválasztóval (*Primitive Restart* elv).
+  1. **CPU poligonlista (`ModelData::polygonIndices`):** az eredeti háromszögek, négyszögek (quadok) és n-gonok csúcsindexei `-1` lapelválasztóval (*Primitive Restart* elv).
   2. **GPU Index Buffer (`ModelData::indices`):** saját **legyező-háromszögeléssel** (*fan triangulation*) előállított háromszögek a Vulkan rendereléshez.
 - **Quad-megőrző Export (`exportModell`):** A **Low Poly** modell optimalizált csúcspontjait az eredeti poligon-topológiával (quadok és n-gonok szétvágása nélkül) menti `.obj` fájlba.
 
